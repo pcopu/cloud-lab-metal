@@ -16,3 +16,14 @@ The upstream MIT proposal is [not a grant](https://github.com/lovisdotio/cloud-l
 The host replay consumes only request.json (families, seeds, views, sample times). It checks every byte in each scaffold and packed 28-byte lobe array, the bundled noise hash, seed wrapping, fallback and overridden scenes, screen projection, six routes and guided-to-manual handoff. Discrete results and scene values are exact; camera math permits an absolute 1e-11 for double-precision trig and interpolation. This is not a Metal GPU result.
 
 The SwiftPM library CloudLabMetal exposes clouds, lighting, defaults, scene, orbit, direction, frame and buildForm. CloudLabFlight is separate: use Camera for interactive controls or Passage to step the standalone example without making the renderer own a clock or user interface.
+
+## Capture WebGL and compare raw passes
+
+The optional reference driver loads Playwright from Node's module path. Install it in a local tools environment (e.g. npm install --prefix metal/tools --no-save --package-lock=false playwright), then install its Chromium or point CHROME at a suitable executable. Set SWIFTSHADER=1 explicitly for a software reference if no hardware WebGL 2 device is available.
+
+    node metal/tools/webgl.mjs smoke
+    node metal/tools/check-gpu.mjs .parity/webgl-smoke .parity/metal .parity/differences
+
+Repeat with cache, inspect, matrix, authored and wisp. Each group starts with a fresh renderer. The full "all" run instead shares one renderer throughout. The authored and wisp sets intentionally run at full resolution and can be slow on software GL. To generate identical request JSON on a second host without installing a browser, use node metal/tools/request.mjs smoke. Always compare runs made with the exact same request bytes.
+
+The driver observes the original WebGL API calls and reads actual textures using separate framebuffers. It checks pre-draw and reinitialization behavior, records draw and cache state, and saves lobe bytes, a 256-pixel profile, field and light slices, pre-lens history and final RGBA. Output rows follow GL readback order; packed RG fields expand to RG01 for diagnostics. The comparator checks every output, reports independent per-channel maximum and mean absolute byte error and changed-pixel count, and writes PNGs of nonzero differences (RGB left, alpha right). It fails on missing outputs, mismatches, or an out-of-range wisp track. An environment record and a completed-run marker are required on each side.
