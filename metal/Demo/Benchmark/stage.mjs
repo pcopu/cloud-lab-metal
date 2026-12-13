@@ -23,7 +23,12 @@ function once(text,pattern,patch) {
 const engine = parts.map(name=>read(name+'.swift').replace(/^import CloudLabMetal[ \t]*$/gm,'')).join('\n');
 const instrumented = once(engine,'try CloudResource.data("CloudLab.metal.txt")',
     'try Probe.source(CloudResource.data("CloudLab.metal.txt"))');
-save('Timing.swift',instrumented+'\n'+read('Demo/Benchmark/Probe.swift'));
-save('Web.js',read('Demo/Benchmark/Web.js'));
+if (process.argv.includes('--display')) {
+  const { visible } = await import('./display.mjs');
+  visible(read,instrumented,save);
+} else {
+  save('Timing.swift',instrumented+'\n'+read('Demo/Benchmark/Probe.swift'));
+  save('Web.js',read('Demo/Benchmark/Web.js'));
+}
 save('assemble.sh',read('Demo/Benchmark/assemble.sh'));
 writeFileSync(join(target,'SHA256SUMS'),output.join('\n')+'\n',{flag:'wx'});
