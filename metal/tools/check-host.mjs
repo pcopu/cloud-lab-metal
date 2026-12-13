@@ -5,6 +5,7 @@ const [reference = '.parity/reference', candidate = '.parity/swift'] = process.a
 const data = (dir, path) => readFileSync(join(dir, path));
 const expected = JSON.parse(data(reference,'host.json'));
 const actual = JSON.parse(data(candidate,'host.json'));
+actual.noise = digest(data(candidate, 'cells.dat'));
 if (expected.revision !== revision || actual.revision !== revision) throw Error('Revision mismatch');
 let maxError = 0, total = 0, discrepancies = 0;
 function mismatch(message) {

@@ -1,0 +1,23 @@
+// Generate local-only inputs; explicitly name every emitted file. No downloads, network,
+// JS execution at runtime, changes to the reference, or recursive output deletion.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { pinned, checkout, revision } from './pin.mjs';
+import { catalog, recipes, routes } from './swift.mjs';
+const inputs = pinned();
+const source = await import('../../engine/library.mjs');
+const families = Object.keys(source.clouds);
+const camera = await import('../../examples/camera.mjs');
+const motion = await import('../../examples/experiences.mjs');
+const products = new Map([
+  ['CloudLabMetal/Generated/Catalog.swift', catalog(source,revision)],
+  ['CloudLabMetal/Generated/Recipes.swift', recipes(inputs['engine/forms.mjs'],families)],
+  ['CloudLabMetal/Generated/Resources/cells.dat', inputs['engine/cells.dat']],
+  ['Flight/Generated/Paths.swift', routes(camera,motion,inputs['examples/camera.mjs'],families)]
+]);
+for (const [name, data] of products) {
+  const out = checkout + 'metal/' + name;
+  mkdirSync(dirname(out), {recursive:true});
+  writeFileSync(out, data);
+}
+console.log('Prepared',products.size,'local build inputs from',revision);
