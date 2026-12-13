@@ -31,7 +31,11 @@ The driver observes the original WebGL API calls and reads actual textures using
 
 ## Native rendering
 
-Prepare the repository before building with SwiftPM. On a Metal host the only required framework for the renderer is Metal. Each renderer owns its cached 3D textures and two alternating history targets. Feed one instance from one serial context, pass a single-sample, linear RGBA8 or BGRA8 render target on the same device, and keep the texture alive through completion. Use a shared queue for downstream work, or wait explicitly. Do not supply an sRGB target: the lens already encodes display RGB.
+Prepare the repository before building with SwiftPM. The renderer uses Apple’s Metal, Foundation and CryptoKit frameworks. The optional windowed demo also uses AppKit and QuartzCore.
+
+Each renderer owns its cached 3D textures and two alternating history targets. Feed one instance from one serial context, pass a single-sample, linear RGBA8 or BGRA8 render target on the same device, and keep the texture alive through completion. For on-screen playback, [attach presentation](Demo/Sources/Sky.swift) to the draw command before it is committed. For dependent GPU work, use the same command queue. Do not supply an sRGB target: the lens already encodes display RGB.
+
+The following offscreen example waits only because it is about to inspect the result.
 
 ```swift
 import CloudLabMetal

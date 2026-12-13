@@ -23,16 +23,25 @@ From the checkout, run `npm ci --prefix metal/tools --ignore-scripts` and `node 
 
 ```swift
 import CloudLabMetal
+import Metal
+import QuartzCore
 
-// Pass in an existing MTLDevice and a linear BGRA8 or RGBA8 render target.
+// Once, for the device that owns the CAMetalLayer:
 let renderer = try createCloudRenderer(device: device)
 let state = Scene(cloud: "cumulus", lighting: "gold", seed: 18)
-try renderer.draw(state, camera: frame(state.cloud), time: 0, into: target)
-try renderer.waitForCompletion()
-renderer.dispose()
+let moving = DrawOptions(quality: 0, accumulate: false) // Same as the playing demo.
+
+// For each drawable. Omit the camera to frame for the actual pixel aspect.
+@MainActor func render(_ drawable: CAMetalDrawable, seconds: Double) throws {
+    try renderer.draw(state, time: seconds, options: moving, into: drawable.texture) { command in
+        command.present(drawable)
+    }
+}
 ```
 
-Create the renderer once per ordered stream. Keep it between frames for cache reuse, provide your own time and camera, and dispose it when done. [API, build and verification instructions](metal/README.md) · [Measured results and open differences](metal/PARITY.md) · [Apple M2 timing](metal/Demo/Benchmark/RESULTS.md).
+Use a linear `bgra8Unorm` or `rgba8Unorm` target. Keep calls on one serial context. The renderer commits the command after the closure returns. Do not commit it yourself or wait on the UI thread. The [demo view](metal/Demo/Sources/Sky.swift) shows how to bound in-flight work and release the renderer at teardown.
+
+[API, build and verification instructions](metal/README.md) · [Measured results and open differences](metal/PARITY.md) · [Apple M2 timing](metal/Demo/Benchmark/RESULTS.md).
 
 ### Reference and rights
 
