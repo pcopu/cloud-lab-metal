@@ -1,6 +1,6 @@
 # Native Mac demo
 
-The app is an example client, not a dependency of either library. It uses a CAMetalLayer and the renderer’s command queue. Two in-flight presentations are allowed. The scene stops issuing draws while occluded and, when paused, redraws on interaction. Normal playback never reads back the drawable.
+The app is an example client, not a dependency of either library. It uses a CAMetalLayer and the renderer’s command queue. On macOS 14+ rendering follows the current display’s refresh clock; macOS 13 uses a timer. The app queues presentation directly on the render command buffer and allows two submissions in flight. The scene stops issuing draws while occluded and, when paused, redraws on interaction. Normal playback never reads back the drawable.
 
 ## Build locally
 
@@ -16,6 +16,8 @@ open ".parity/desktop/Cloud Lab.app"
 Choose a fresh output directory for each build. The first step installs the pinned JavaScript parser; the generator checks the original source hashes. Staging inputs and the complete app are private local artifacts. The build script verifies file digests, compiles for the current Mac and runs the app's own `--verify` mode before you open it. That mode instantiates the controls and checks real Metal BGRA output, all flight presets and all render views without opening a window. It does not replace interactive testing. You may move the resulting app on **your own Mac**. It needs neither Node nor a network connection to run.
 
 For SwiftPM development, prepare once with `node metal/tools/prepare.mjs` and run `swift run --package-path metal/Demo --scratch-path .parity/dev CloudLabDemo`. This uses the library products without combining their source. It does not install an app bundle.
+
+The [same-device benchmark](Benchmark/README.md) measures browser and Metal frame cost separately from display cadence. The [standalone viewer target](Download/README.md) builds without packaging reference material and asks for verified local inputs on first launch.
 
 ## Play
 

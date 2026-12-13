@@ -53,7 +53,7 @@ final class Sky: NSView {
             // Follow the display containing this view, including when the
             // window moves between screens. Render for the intended refresh,
             // not for an unsynchronized timer's possibly late callback.
-            let clock = displayLink(target:self,selector:#selector(display(_:)))
+            let clock = displayLink(target:self,selector:#selector(onDisplayRefresh(_:)))
             clock.add(to:.main,forMode:.common)
             cancelClock = { clock.invalidate() }
         } else {
@@ -64,7 +64,7 @@ final class Sky: NSView {
     }
 
     @available(macOS 14.0, *)
-    @objc private func display(_ link: CADisplayLink) {
+    @objc private func onDisplayRefresh(_ link: CADisplayLink) {
         advance(now:link.targetTimestamp)
     }
 
