@@ -4,7 +4,9 @@ This is the packaging target, **not a published binary**. It builds the same nat
 
 ### What a viewer user needs
 
-A Metal Mac running macOS 13 or later, plus a local copy of the [original source at f248776](https://github.com/lovisdotio/cloud-lab/tree/f248776f42401642afb877dee238faee870b957b) that you have the right to use. Keep the original `engine` and `examples` folders together and unmodified. The client does not grant rights to that material or fetch it for you.
+**Target for the first download: Apple silicon (arm64), macOS 13 or later.** This is not a universal binary. Intel support has not been built or verified.
+
+You also need a local copy of the [original source at f248776](https://github.com/lovisdotio/cloud-lab/tree/f248776f42401642afb877dee238faee870b957b) that you have the right to use. Keep the original `engine` and `examples` folders together and unmodified. The client does not grant rights to that material or fetch it for you.
 
 1. Open the viewer. In **Choose Cloud Lab source**, select the folder *containing* `engine` and `examples`, not a file inside them.
 2. The app checks the local files and starts the flight. If it can't verify them, it offers another folder or cancellation. It never silently switches to a different source.
@@ -23,7 +25,9 @@ bash .parity/client/build.sh "$PWD/.parity/client/modules"
 ".parity/client/Cloud Lab.app/Contents/MacOS/CloudLab" --verify "$PWD"
 ```
 
-The build itself reads only this project's Swift sources, offline translation adapter and plist. It can run without the pinned reference. The last command separately checks a local reference directory and exercises the actual renderer and controls. Running with a missing or invalid directory must return an error, not run a placeholder demo. Verify normal launch, folder selection, cancellation and the next launch too. The output targets the build Mac’s CPU architecture.
+The build itself reads only this project's Swift sources, offline translation adapter and plist. It can run without the pinned reference. The last command separately checks a local reference directory and exercises the actual renderer and controls. Running with a missing or invalid directory must return an error, not run a placeholder demo. The output targets the build Mac’s CPU architecture. Before publishing, verify the `arm64` slice with `lipo -archs "Cloud Lab.app/Contents/MacOS/CloudLab"`.
+
+Use a fresh local extraction of the pinned source for a normal first launch, not only the command-line verifier. With no previously saved location, confirm that cancelling the picker quits, an invalid folder cannot start rendering, and choosing the unmodified source opens the actual interactive flight. Quit and open again to check that it revalidates the remembered folder. Repeat these checks on the exact distribution build.
 
 ### Isolation and distribution boundary
 
