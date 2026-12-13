@@ -58,9 +58,14 @@ public func frame(_ family: String, _ aspect: Double = 16.0/9) -> View {
 
 public enum CloudResource {
     static func data(_ name: String) throws -> Data {
+        #if SWIFT_PACKAGE
         guard let url = Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "Resources") else {
             throw CocoaError(.fileNoSuchFile)
         }
+        #else
+        let url = URL(fileURLWithPath:CommandLine.arguments[0]).deletingLastPathComponent()
+            .appendingPathComponent("Resources").appendingPathComponent(name)
+        #endif
         return try Data(contentsOf: url)
     }
     public static func noise() throws -> Data { try data("cells.dat") }
