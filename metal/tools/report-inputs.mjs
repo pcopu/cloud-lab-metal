@@ -21,7 +21,7 @@ export function verificationPort() {
   git('merge-base','--is-ancestor',target,current.commit);
   const changes = git('diff','--name-only','-z',target,current.commit).split('\0').filter(Boolean);
   const readerOnly = new Set(['metal/README.md','metal/PARITY.md','METAL-PORT-PLAN.md',
-    'metal/tools/check-gpu.mjs','metal/tools/request.mjs','metal/tools/unpack.mjs',
+    'metal/tools/check-gpu.mjs','metal/tools/check-suite.mjs','metal/tools/request.mjs','metal/tools/unpack.mjs',
     'metal/tools/report-inputs.mjs','metal/tools/partitions.mjs',
     'metal/tools/check-bindings.mjs','metal/tools/Bindings.swift']);
   for (const path of changes) assert(readerOnly.has(path),'Target differs outside the report reader: '+path);

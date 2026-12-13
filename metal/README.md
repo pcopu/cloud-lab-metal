@@ -113,3 +113,13 @@ Unpacking and comparison default to the current clean revision. To verify an old
 ## Separate uniform audit
 
 With Swift and the Chromium prerequisites installed, run `node metal/tools/check-bindings.mjs` from the clean checkout. This compiles the offline source with a read-only validation main and compares its actual float32 argument slots against values returned by WebGL's `getUniform` in all six replay groups. The audit suppresses rasterization, not the reference's uniform calls, and checks the texture-unit numbers. It checks CPU-to-shader values, not hardware execution, texture filtering, or the Metal-computed per-slice coordinates. Those need the GPU captures above.
+
+## Compare all six groups
+
+Put the captures in two roots, each with six folders named `smoke`, `cache`, `inspect`, `matrix`, `authored` and `wisp`. Each folder must be a complete sealed group or a complete set of the reset segments described above. Run:
+
+    node metal/tools/check-suite.mjs .parity/web .parity/native-output .parity/report
+
+This runs the same strict comparator for each pair. A pixel difference or discrete discrepancy returns a nonzero exit status but does not suppress subsequent groups. A malformed or missing capture stops the command without emitting a suite verdict. The new report directory contains each group's JSON and residual images plus `suite.json`, which weights channel means by pixel count, records the two execution environments and totals exact final frames separately from intermediate differences. Use a fresh report directory for every run.
+
+To test repeatability, use two independent captures from the same backend and append `--repeat`. The suite rejects reused capture IDs, mixed executables or changed environments across groups. Software WebGL repeating another software WebGL run is a control, not a Metal pass.

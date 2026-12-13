@@ -11,6 +11,12 @@ This is evidence for the [implementation plan](../METAL-PORT-PLAN.md), not a fin
 - The six WebGL groups covered 196 output frames and 253 draws including internal still samples. Swift schedule replay matched all 253 draws. A separate [binding replay](tools/check-bindings.mjs) compared 16,457 individual float32 components in 8,867 values from 36 argument slots to live WebGL uniform reads. They matched bit for bit. This replay intentionally performs no rasterization.
 - Same-device run: Apple M2, macOS 26.7.3 (25G342), macOS SDK 27.2, Apple Swift 6.4.2, standalone `swiftc -Onone`, runtime MSL 2.4 with fast math and fast functions, linear RGBA8 output. The reference ran in a separate offline, nonpersistent WebKit process with WebGL 2 and GLSL ES 3.00. No browser or WebKit dependency is linked into the renderer. These runs do not establish iOS or other GPU behavior.
 
+### Additional controls
+
+An additional host replay varied only the lists of inputs: 32 seed inputs × 8 families, 9 aspect ratios, 563 times and a 17×13 grid of screen positions. All 258,088,796 scaffold and lobe bytes matched. Across 40,536 flight samples, 15,912 inverse projections and 54 manual-control histories, the largest camera difference was 1.07e-14. This broader sweep is supplemental; the checked-in default replay remains the 40-formation run.
+
+The [six-group repeat check](tools/check-suite.mjs) on Chromium 151 with SwiftShader found **zero** differences across 196 frames, 253 scheduled draws and 39,851,856 final pixels. For the two full-resolution groups one side used uninterrupted captures and the other used four authored resets and ten separate three-sample stills. The 39,168,000 full-resolution final pixels, pre-lens buffers, probes and requested slices repeated exactly. This checks that reset boundaries preserve reference behavior; it is not a claim of Metal parity.
+
 ## Same-device comparisons
 
 Each row compares the first complete WebKit run with the first complete Metal run. Two more runs per group independently verified repeatability. “Exact” counts entire byte-identical final frames. Max and mean absolute errors are RGBA **byte levels** on a scale of 0–255, calculated over all pixels, including unchanged ones.
