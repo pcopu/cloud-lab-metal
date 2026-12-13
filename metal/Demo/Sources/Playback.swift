@@ -93,8 +93,11 @@ final class Playback {
 
     private func syncRoute() {
         guard camera.guided, let id = route, let preset = experiences[id] else { return }
-        // Camera.seek already applies the authored lead or pan.
-        camera.seek(flight.time * (state.pace ?? 1) + preset.phase)
+        // Passage already sought ordinary playback time. Only a non-unit
+        // rate or an offset needs a second interpolation. Changing route via
+        // follow() also requires a seek, even with the default clock.
+        let authored = flight.time * (state.pace ?? 1) + preset.phase
+        if camera.elapsed != authored { camera.seek(authored) }
     }
 
     @discardableResult

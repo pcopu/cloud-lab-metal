@@ -30,6 +30,18 @@ public final class CloudRenderer {
         return destination
     }
 
+    /// Queue work on the frame's command buffer just before submission. A client
+    /// may attach timing handlers or present a drawable; it must not commit this
+    /// buffer. Encoding, cache ownership and command submission stay here.
+    @discardableResult
+    public func draw(_ state: Scene = defaults, camera: View? = nil, time: Double = 0,
+                     options: DrawOptions = DrawOptions(), into destination: MTLTexture,
+                     beforeCommit: @escaping (MTLCommandBuffer) -> Void) throws -> MTLTexture {
+        guard let resources else { throw CloudError("Renderer has been disposed.") }
+        try resources.submit(state,camera,time,options,destination,beforeCommit:beforeCommit)
+        return destination
+    }
+
     @discardableResult
     public func still(_ state: Scene = defaults, camera: View? = nil, time: Double = 0, samples: Int = 8,
                       into destination: MTLTexture) throws -> MTLTexture {
@@ -116,7 +128,7 @@ extension Resources {
     }
 
     func submit(_ input: Scene, _ camera: View?, _ time: Double, _ options: DrawOptions,
-                _ destination: MTLTexture) throws {
+                _ destination: MTLTexture, beforeCommit: ((MTLCommandBuffer) -> Void)? = nil) throws {
         guard destination.device.registryID == device.registryID,
               destination.textureType == .type2D, destination.sampleCount == 1,
               destination.usage == .unknown || destination.usage.contains(.renderTarget)
@@ -158,6 +170,7 @@ extension Resources {
         lens.setFragmentTexture(images[frame.writeIndex],index:4)
         lens.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
         lens.endEncoding()
+        beforeCommit?(command)
         command.commit()
 
         // Publish this cache generation only after every encoder was created.

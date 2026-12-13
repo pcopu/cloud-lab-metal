@@ -13,11 +13,10 @@ enum DemoError: LocalizedError {
 
 @MainActor
 final class Sky: NSView {
-    private let queue: MTLCommandQueue
     private let renderer: CloudRenderer
     private let session: Playback
     private let permits = DispatchSemaphore(value:2)
-    private var ticker: Timer?
+    private var cancelClock: (() -> Void)?
     private var invalid = true
     private var surface: CAMetalLayer { layer as! CAMetalLayer }
     var changed: (() -> Void)?
@@ -34,7 +33,6 @@ final class Sky: NSView {
         guard let commands = device.makeCommandQueue() else {
             throw DemoError.problem("Could not create a Metal command queue.")
         }
-        queue = commands
         renderer = try createCloudRenderer(device:device, queue:commands)
         super.init(frame:frame)
         wantsLayer = true
@@ -50,15 +48,31 @@ final class Sky: NSView {
     required init?(coder: NSCoder) { nil }
 
     func start() {
-        guard ticker == nil else { return }
-        let clock = Timer(timeInterval:1.0/60, target:self, selector:#selector(advance), userInfo:nil, repeats:true)
-        ticker = clock
-        RunLoop.main.add(clock, forMode:.common)
+        guard cancelClock == nil else { return }
+        if #available(macOS 14.0, *) {
+            // Follow the display containing this view, including when the
+            // window moves between screens. Render for the intended refresh,
+            // not for an unsynchronized timer's possibly late callback.
+            let clock = displayLink(target:self,selector:#selector(display(_:)))
+            clock.add(to:.main,forMode:.common)
+            cancelClock = { clock.invalidate() }
+        } else {
+            let clock = Timer(timeInterval:1.0/60,target:self,selector:#selector(fallback),userInfo:nil,repeats:true)
+            RunLoop.main.add(clock,forMode:.common)
+            cancelClock = { clock.invalidate() }
+        }
     }
 
+    @available(macOS 14.0, *)
+    @objc private func display(_ link: CADisplayLink) {
+        advance(now:link.targetTimestamp)
+    }
+
+    @objc private func fallback() { advance(now:CACurrentMediaTime()) }
+
     func stop() {
-        ticker?.invalidate()
-        ticker = nil
+        cancelClock?()
+        cancelClock = nil
         renderer.dispose()
     }
 
@@ -90,22 +104,20 @@ final class Sky: NSView {
         resizeSurface()
     }
 
-    @objc private func advance() {
+    private func advance(now: CFTimeInterval) {
         guard let window, window.occlusionState.contains(.visible), !window.isMiniaturized else { return }
-        if session.tick(milliseconds:CACurrentMediaTime()*1000) { invalid = true }
+        if session.tick(milliseconds:now*1000) { invalid = true }
         guard invalid, permits.wait(timeout:.now()) == .success else { return }
-        guard let drawable = surface.nextDrawable(), let present = queue.makeCommandBuffer() else {
+        guard let drawable = surface.nextDrawable() else {
             permits.signal()
             return
         }
         do {
             try renderer.draw(session.state, camera:session.camera.view, time:session.flight.time,
-                              options:session.options, into:drawable.texture)
-            // Presentation is ordered after the renderer on the same queue.
-            // No CPU readback or synchronous GPU wait in the interactive loop.
-            present.addCompletedHandler { [permits] _ in permits.signal() }
-            present.present(drawable)
-            present.commit()
+                              options:session.options, into:drawable.texture) { [permits] command in
+                command.addCompletedHandler { _ in permits.signal() }
+                command.present(drawable)
+            }
             invalid = false
         } catch {
             permits.signal()
