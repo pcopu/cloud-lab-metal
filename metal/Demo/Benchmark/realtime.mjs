@@ -78,6 +78,12 @@ export function summarize(run) {
   function range(from,to) {
     const scheduled = rows.filter(v=>v.wall-first>=from && v.wall-first<to);
     const seen = scheduled.filter(displayed);
+    // Admitting only finished pairs can erase an entire five-second stall.
+    // Clip silent spans to the actual wall window, including both endpoints.
+    const delivered = rows.filter(displayed).map(v=>(web?v.wall:v.present)-first)
+      .filter(ms=>ms>=from && ms<to);
+    const spans = delta([from,...delivered,to],(a,b)=>a-b);
+    assert(spans.every(t=>t>=0));
     const intervals = delta(seen,(a,b)=>stamp(a)-stamp(b));
     const interval = stats(intervals);
     const count = name=>scheduled.filter(v=>v.outcome===name).length;
@@ -86,6 +92,8 @@ export function summarize(run) {
     const distance = (a,b)=>Math.hypot(...a.pose.position.map((p,i)=>p-b.pose.position[i]));
     const gap = delta(seen,(a,b)=>(a.time-b.time)*1000);
     return {ticks:scheduled.length,observed:seen.length,
+      inWindow:delivered.length,inWindowFPS:delivered.length*1000/(to-from),
+      longestSilence:Math.max(...spans),silentSpansOver50ms:spans.filter(t=>t>50).length,
       busy:web?null:count('busy'),noDrawable:web?null:count('drawable'),dropped:web?null:count('dropped'),
       clockClamps:delta(scheduled,(a,b)=>a.clock-b.clock).filter(v=>v>100).length,
       callbackGap:stats(delta(scheduled,(a,b)=>a.wall-b.wall)),interval,
@@ -101,11 +109,11 @@ export function summarize(run) {
     const inWindow = v=>v.wall-first>=at && v.wall-first<until;
     const firstTick = rows.find(inWindow);
     const delivery = rows.find(v=>inWindow(v)&&displayed(v));
-    if(!delivery) return {delivered:false,firstTickLate:firstTick?firstTick.wall-first-at:null};
+    if(!delivery) return {observed:false,firstTickLate:firstTick?firstTick.wall-first-at:null};
     const i = rows.indexOf(delivery);
     const previous = rows.slice(0,i).reverse().find(displayed);
     const next = rows[i+1];
-    return {delivered:true,firstTickLate:firstTick.wall-first-at,submittedAfter:delivery.wall-first-at+delivery.submit,
+    return {observed:true,firstTickLate:firstTick.wall-first-at,submittedAfter:delivery.wall-first-at+delivery.submit,
       presentAfter:web?null:delivery.present-first-at,nextCallbackAfter:web&&next?next.wall-first-at:null,
       submit:delivery.submit,gpu:delivery.gpu??null,
       arrivalGap:previous?stamp(delivery)-stamp(previous):null,
@@ -113,6 +121,7 @@ export function summarize(run) {
   }
   return {signal:run.signal,device:run.device,source:run.source,engine:run.engine,setup:run.ready,
     cameraMaxError,elapsed:run.ended,simulated:rows.at(-1).time*1000,
+    deadlineOverrun:run.ended-stop,lastCallbackGap:run.ended-(rows.at(-1).wall-first),
     first:transition(0,warmup),steady:range(warmup,seedAt),
     seed:transition(seedAt,lightAt),light:transition(lightAt,stop),all:range(0,stop)};
 }
@@ -139,10 +148,13 @@ if(process.argv[1] && fileURLToPath(import.meta.url)===process.argv[1]) {
     engines[family]??=r.engine;
     assert.equal(engines[family],r.engine);
     const result=summarize(r);
-    assert(result.steady.observed>1,'Insufficient steady samples');
-    return {order:i+1,arm,...result};
+    const missing = ['first','seed','light'].filter(key=>!result[key].observed);
+    if(!result.steady.interval || result.steady.inWindow<2) missing.push('steady');
+    return {order:i+1,arm,missing,...result};
   });
   assert.notEqual(engines.Before,engines.After);
-  console.log(JSON.stringify({plan:expected[0],nominalHz:expected[1],scale:expected[3],
+  const complete = runs.every(r=>!r.missing.length);
+  console.log(JSON.stringify({complete,plan:expected[0],nominalHz:expected[1],scale:expected[3],
      units:'ms unless labeled; WebKit rAF callbacks are not presented frames',runs},null,2));
+  if(!complete) process.exitCode=2;
 }

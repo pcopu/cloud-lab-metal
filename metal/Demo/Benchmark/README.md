@@ -93,3 +93,11 @@ clamp distinct. Compare each order's p95, p99, stalls and camera jumps, not
 just the pooled average. The browser reports callback times, including the
 one after each action, **not** physical presentation or an inferred drop count.
 This uses a temporary nonactivating panel; it does not touch an installed app.
+
+The report counts both complete within-phase intervals and actual signals in
+the five-second wall window. A long gap crossing a phase boundary is visible
+in `longestSilence`; `inWindowFPS` divides observed signals by the entire
+window, even if a phase never got its second sample. For WebKit, that is a
+callback entry rate. If a transition or steady window is unmeasurable the
+report preserves the partial observations, marks the missing phases, and
+exits with status 2 instead of inventing a frame rate.
