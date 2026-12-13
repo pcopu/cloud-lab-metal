@@ -1,0 +1,148 @@
+// Do not pool the order reversal: a late run may hide a thermal slowdown.
+import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { pinned } from '../../tools/pin.mjs';
+
+pinned();
+const { Camera } = await import('../../../examples/camera.mjs');
+const { recipe } = await import('../../../examples/experiences.mjs');
+const state = recipe('passage');
+const warmup=1000, seedAt=6000, lightAt=7000, stop=8000;
+const finite = Number.isFinite;
+
+export function checkClock(records) {
+  assert(records.length>1 && records.length<=4096);
+  const start = records[0].wall;
+  const rig = new Camera(state.cloud,1120/680);
+  rig.setMode('fly','passage');
+  const components = v=>[...v.position,v.yaw,v.pitch,v.fov,v.roll??0];
+  let prior, time=0, error=0;
+  for(const row of records) {
+    assert(finite(row.clock) && finite(row.wall) && row.wall>=(prior?.wall??start));
+    const ms = row.wall-start;
+    assert(ms>=0 && ms<stop);
+    assert.equal(row.seed,ms>=seedAt ? (state.seed+1)>>>0 : state.seed);
+    assert.equal(row.elevation,state.elevation+(ms>=lightAt?9:0));
+    time += Math.min(.1,(row.clock-(prior?.clock??row.clock))/1000);
+    assert(Math.abs(time-row.time)<1e-8 && Math.abs(row.cameraTime-time)<1e-8,'Incorrect animation clock');
+    rig.seek(row.cameraTime);
+    const given = components(row.pose), expected = components(rig.view);
+    assert.equal(given.length,expected.length);
+    for(const [i,v] of given.entries()) {
+      assert(finite(v));
+      error = Math.max(error,Math.abs(expected[i]-v));
+    }
+    prior = row;
+  }
+  assert(error<1e-9,'Camera diverged from the original browser path');
+  return error;
+}
+
+function stats(values) {
+  if(!values.length) return null;
+  const sorted = [...values].sort((a,b)=>a-b);
+  assert(sorted.every(n=>finite(n) && n>=0));
+  const pct = q=>sorted[Math.ceil(sorted.length*q)-1];
+  return {count:values.length,mean:values.reduce((a,b)=>a+b,0)/values.length,
+          p50:pct(.5),p95:pct(.95),p99:pct(.99),max:sorted.at(-1)};
+}
+
+const delta = (rows,fn)=>rows.slice(1).map((v,i)=>fn(v,rows[i]));
+
+export function summarize(run) {
+  const rows = run.records;
+  const web = run.backend==='WebGL2/WebKit';
+  const first = rows[0].wall;
+  const cameraMaxError = checkClock(rows);
+  assert(finite(run.ready) && run.ready>=0 && run.ended>=stop);
+  assert.equal(run.signal,web?'requestAnimationFrame':'presentedTime');
+  const displayed = v=>v.outcome===(web?'callback':'presented');
+  const stamp = v=>web ? v.clock : v.present;
+  const valid = web ? ['callback'] : ['busy','drawable','dropped','presented'];
+  for(const v of rows) {
+    assert(valid.includes(v.outcome));
+    if(v.outcome==='busy'||v.outcome==='drawable') {
+      assert.equal(v.submit,undefined);
+      assert.equal(v.present,undefined);
+      continue;
+    }
+    assert(finite(v.submit)&&v.submit>=0);
+    if(!web) {
+      assert(finite(v.acquire)&&v.acquire>=0);
+      assert(finite(v.present)&&v.present>=0);
+      assert.equal(v.present===0,v.outcome==='dropped');
+    }
+  }
+  function range(from,to) {
+    const scheduled = rows.filter(v=>v.wall-first>=from && v.wall-first<to);
+    const seen = scheduled.filter(displayed);
+    const intervals = delta(seen,(a,b)=>stamp(a)-stamp(b));
+    const interval = stats(intervals);
+    const count = name=>scheduled.filter(v=>v.outcome===name).length;
+    const lost = rate=>intervals.reduce((n,t)=>n+Math.max(0,Math.round(t*rate/1000)-1),0);
+    const numeric = key=>stats(scheduled.map(v=>v[key]).filter(v=>v!==undefined));
+    const distance = (a,b)=>Math.hypot(...a.pose.position.map((p,i)=>p-b.pose.position[i]));
+    const gap = delta(seen,(a,b)=>(a.time-b.time)*1000);
+    return {ticks:scheduled.length,observed:seen.length,
+      busy:web?null:count('busy'),noDrawable:web?null:count('drawable'),dropped:web?null:count('dropped'),
+      clockClamps:delta(scheduled,(a,b)=>a.clock-b.clock).filter(v=>v>100).length,
+      callbackGap:stats(delta(scheduled,(a,b)=>a.wall-b.wall)),interval,
+      fps:interval?.mean?1000/interval.mean:null,medianFPS:interval?.p50?1000/interval.p50:null,
+      stallsOver50ms:intervals.filter(t=>t>50).length,stallsOver100ms:intervals.filter(t=>t>100).length,
+      estimatedMissed60Hz:lost(60),estimatedMissedAtMaximum:lost(run.nominalHz),
+      cameraStepMS:stats(gap),cameraStepKM:stats(delta(seen,distance)),
+      cameraVsSignalMS:stats(gap.map((t,i)=>Math.abs(t-intervals[i]))),
+      submit:numeric('submit'),acquire:numeric('acquire'),gpu:numeric('gpu'),
+      presentLatency:web?null:stats(seen.map(v=>v.present-v.wall))};
+  }
+  function transition(at,until) {
+    const inWindow = v=>v.wall-first>=at && v.wall-first<until;
+    const firstTick = rows.find(inWindow);
+    const delivery = rows.find(v=>inWindow(v)&&displayed(v));
+    if(!delivery) return {delivered:false,firstTickLate:firstTick?firstTick.wall-first-at:null};
+    const i = rows.indexOf(delivery);
+    const previous = rows.slice(0,i).reverse().find(displayed);
+    const next = rows[i+1];
+    return {delivered:true,firstTickLate:firstTick.wall-first-at,submittedAfter:delivery.wall-first-at+delivery.submit,
+      presentAfter:web?null:delivery.present-first-at,nextCallbackAfter:web&&next?next.wall-first-at:null,
+      submit:delivery.submit,gpu:delivery.gpu??null,
+      arrivalGap:previous?stamp(delivery)-stamp(previous):null,
+      nextGap:next&&web?next.clock-delivery.clock:null};
+  }
+  return {signal:run.signal,device:run.device,source:run.source,engine:run.engine,setup:run.ready,
+    cameraMaxError,elapsed:run.ended,simulated:rows.at(-1).time*1000,
+    first:transition(0,warmup),steady:range(warmup,seedAt),
+    seed:transition(seedAt,lightAt),light:transition(lightAt,stop),all:range(0,stop)};
+}
+
+if(process.argv[1] && fileURLToPath(import.meta.url)===process.argv[1]) {
+  const root=process.argv[2];
+  assert(root,'Supply an offline flight results directory');
+  const order=['web','before','after','after','before','web'];
+  const engines = {};
+  let expected;
+  const runs=order.map((arm,i)=>{
+    const r=JSON.parse(readFileSync(join(root,(i+1)+'-'+arm+'.json')));
+    const family=arm==='before'?'Before':'After';
+    assert.equal(r.source,family);
+    assert.equal(r.backend,arm==='web'?'WebGL2/WebKit':'Metal');
+    assert.match(r.engine,/^[a-f0-9]{64}$/);
+    assert.match(r.plan,/^[a-f0-9]{64}$/);
+    assert.equal(r.width,1283);
+    assert.equal(r.height,779);
+    assert(r.nominalHz>0 && r.scale>=1.2 && Number.isInteger(r.screen));
+    const identity=[r.plan,r.nominalHz,r.screen,r.scale];
+    expected??=identity;
+    assert.deepEqual(identity,expected);
+    engines[family]??=r.engine;
+    assert.equal(engines[family],r.engine);
+    const result=summarize(r);
+    assert(result.steady.observed>1,'Insufficient steady samples');
+    return {order:i+1,arm,...result};
+  });
+  assert.notEqual(engines.Before,engines.After);
+  console.log(JSON.stringify({plan:expected[0],nominalHz:expected[1],scale:expected[3],
+     units:'ms unless labeled; WebKit rAF callbacks are not presented frames',runs},null,2));
+}

@@ -50,3 +50,46 @@ node metal/Demo/Benchmark/cadence.mjs .parity/cadence
 The app comparison uses the actual old and current presentation loops with a fixed camera/scene per submitted frame. Browser frames are drawn on requestAnimationFrame. Metal draws are timed via drawable [presentedTime](https://developer.apple.com/documentation/metal/mtldrawable/presentedtime), counting a zero timestamp as a dropped present. WebKit reports callback timing only. A skipped busy tick does not mean a rendered frame was dropped. The nominal refresh counts are estimates, not measurements of physical scanout. Keep setup and first interaction timings separate from steady state.
 
 The optional `special` variant uses the same diagnostic trace specialization as the offscreen probe. To measure it, run `web original paced special special paced original web` and pass `--special` to the reader. Never infer a visual pass solely from a timing improvement.
+
+The fixed-index display run isolates clock and submission changes. Its two
+native arms use a common engine with separately selected old/current shape
+builders. It is **not** the installed executable, and using the next pose only
+on a successful submission can hide jumps in elapsed animation time.
+
+## Real-time flight and transitions
+
+Run this separately. The two executables below compile **independent**
+renderer, formation, flight, playback and view sources, one from `5d08556c`
+and one from the current checkout. Both have timing hooks, so neither is
+byte-for-byte the installed application. The native view uses the real
+Passage clock, including any ticks that cannot acquire a submission slot.
+The offline WebGL renderer advances on rAF using the same clock rule and
+locally verified spline keys. The report replays every observed camera
+timestamp through the pinned original browser camera and checks its pose.
+
+```sh
+node metal/Demo/Benchmark/realtime-stage.mjs .parity/live
+(
+  set -e
+  cd .parity/live
+  mkdir cache
+  bash assemble.sh ../local-oracle "$PWD/cache"
+  ./After web > 1-web.json
+  ./Before > 2-before.json
+  ./After > 3-after.json
+  ./After > 4-after.json
+  ./Before > 5-before.json
+  ./After web > 6-web.json
+)
+node metal/Demo/Benchmark/realtime.mjs .parity/live
+```
+
+Each window runs for eight seconds plus startup and display drain. The
+first second includes the cold draw. Seconds 1–6 measure uninterrupted
+motion. The seed changes at second 6 and light elevation at second 7, on
+the first available callback. The measurement keeps late callbacks, busy
+ticks, missing drawables, dropped Metal presents and the 100 ms simulation
+clamp distinct. Compare each order's p95, p99, stalls and camera jumps, not
+just the pooled average. The browser reports callback times, including the
+one after each action, **not** physical presentation or an inferred drop count.
+This uses a temporary nonactivating panel; it does not touch an installed app.
