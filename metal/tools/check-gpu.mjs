@@ -19,7 +19,8 @@ for(const dir of [ref,observed])
 mkdirSync(out,{recursive:true});
 const report = {
   revision, group:plan.group, reference:json(ref,'environment.json'),
-  candidate:json(observed,'environment.json'), frames:[], failures:[], wisp:{reference:[],candidate:[]}
+  candidate:json(observed,'environment.json'), frames:[], failures:[], wisp:{reference:[],candidate:[]},
+  summaries:{}, discrete:[]
 };
 const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32BE(n>>>0); return b; };
 function chunk(tag,bytes) {
@@ -49,6 +50,9 @@ function compare(file,w,h,channelCount=4) {
   const a=read(ref,file), b=read(observed,file);
   for(const data of [a,b]) assert.equal(data.length,w*h*4,file);
   const max=[0,0,0,0], sum=[0,0,0,0], diff=Buffer.alloc(a.length);
+  const part=file.split('.').at(-1).split('-')[0];
+  const summary = report.summaries[part] ??= {buffers:0,differingBuffers:0,pixels:0,changed:0,
+    max:Array(channelCount).fill(0),sum:Array(channelCount).fill(0)};
   let pixels=0;
   for(let i=0;i<a.length;i+=4) {
     let changed=false;
@@ -60,7 +64,18 @@ function compare(file,w,h,channelCount=4) {
     }
     if(changed) pixels++;
   }
-  if(pixels) { image(file,w,h,diff); report.failures.push(file); }
+  summary.buffers++;
+  summary.pixels += w*h;
+  summary.changed += pixels;
+  for(let c=0; c<channelCount; c++) {
+    summary.max[c] = Math.max(summary.max[c],max[c]);
+    summary.sum[c] += sum[c];
+  }
+  if(pixels) {
+    summary.differingBuffers++;
+    image(file,w,h,diff);
+    report.failures.push(file);
+  }
   return {width:w,height:h,pixels, max:max.slice(0,channelCount),
     mean:sum.slice(0,channelCount).map(n=>n/(w*h)), reference:digest(a), candidate:digest(b)};
 }
@@ -89,6 +104,7 @@ for(const frame of plan.frames) {
   if(!sameUniforms(metadata.draws,replay.draws)) report.failures.push(id+'.draws');
   const lobes=id+'.lobes';
   if(!read(ref,lobes).equals(read(observed,lobes))) report.failures.push(lobes);
+  report.discrete.push(...report.failures.slice(errors));
   if (slices) for (const [name,w,h,depth,channels] of [['field',160,112,160,2],['light',96,72,96,4]]) {
     for(const layer of [0,Math.floor(depth/2),depth-1]) {
       const key=name+'-'+layer;
@@ -112,6 +128,14 @@ if(report.wisp.reference.length) {
     if(Math.min(...values)<115 || Math.max(...values)>190 || jump>12) report.failures.push(label+'.wisp');
   }
 }
+for(const item of Object.values(report.summaries)) {
+  item.mean = item.sum.map(x=>x/item.pixels);
+  delete item.sum;
+}
+const summary = report.summaries.final;
+console.log('Discrete mismatches: '+report.discrete.length+'; final pixels changed: '+
+  summary.changed+'/'+summary.pixels+'; RGBA max '+summary.max.join(',')+
+  '; mean '+summary.mean.map(n=>n.toFixed(5)).join(','));
 writeFileSync(join(out,'report.json'),JSON.stringify(report,null,2)+'\n');
 console.log(plan.group + ': ' + plan.frames.length + ' frames; ' + report.failures.length + ' differences');
 if(report.failures.length) {

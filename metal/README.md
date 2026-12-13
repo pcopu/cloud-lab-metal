@@ -9,7 +9,7 @@ Lovis Odin’s WebGL renderer at [f248776](https://github.com/lovisdotio/cloud-l
     swift run -c release CloudLabCheck host .parity/swift
     node metal/tools/check-host.mjs
 
-The first command exercises the original engine. The second verifies the source hashes, then writes disposable reference files under .parity/reference. Acorn is a pinned build-time parser, not a runtime dependency. Preparation emits native Swift for the numeric formation recipes, catalogue and camera knots in ignored Generated folders and stages the original noise bytes as a SwiftPM resource. The resulting library has no JS engine. The last command expects an independent Swift replay under .parity/swift and fails if it is missing or differs. Do not substitute the reference files for the Swift results.
+The first command exercises the original engine. The second verifies the source hashes, then writes disposable reference files under .parity/reference. Acorn is a pinned build-time parser, not a runtime dependency. Preparation emits native Swift for the numeric formation recipes, catalogue, camera knots and Metal Shading Language source in ignored Generated folders and stages the original noise bytes as a SwiftPM resource. The resulting library has no JS engine. The last command expects an independent Swift replay under .parity/swift and fails if it is missing or differs. Do not substitute the reference files for the Swift results.
 
 The upstream MIT proposal is [not a grant](https://github.com/lovisdotio/cloud-lab/pull/2). Keep build products, generated translations, noise, screenshots and fixtures local. This tooling neither relicenses the pinned source nor implies permission to distribute a derived build.
 
@@ -27,3 +27,50 @@ The optional reference driver loads Playwright from Node's module path. Install 
 Repeat with cache, inspect, matrix, authored and wisp. Each group starts with a fresh renderer. The full "all" run instead shares one renderer throughout. The authored and wisp sets intentionally run at full resolution and can be slow on software GL. To generate identical request JSON on a second host without installing a browser, use node metal/tools/request.mjs smoke. Always compare runs made with the exact same request bytes.
 
 The driver observes the original WebGL API calls and reads actual textures using separate framebuffers. It checks pre-draw and reinitialization behavior, records draw and cache state, and saves lobe bytes, a 256-pixel profile, field and light slices, pre-lens history and final RGBA. Output rows follow GL readback order; packed RG fields expand to RG01 for diagnostics. The comparator checks every output, reports independent per-channel maximum and mean absolute byte error and changed-pixel count, and writes PNGs of nonzero differences (RGB left, alpha right). It fails on missing outputs, mismatches, or an out-of-range wisp track. An environment record and a completed-run marker are required on each side.
+
+## Native rendering
+
+Prepare the repository before building with SwiftPM. On a Metal host the only required framework for the renderer is Metal. Each renderer owns its cached 3D textures and two alternating history targets. Feed one instance from one serial context, pass a single-sample, linear RGBA8 or BGRA8 render target on the same device, and keep the texture alive through completion. Use a shared queue for downstream work, or wait explicitly. Do not supply an sRGB target: the lens already encodes display RGB.
+
+```swift
+import CloudLabMetal
+import Metal
+
+// 'device' and 'target' belong to the caller.
+let engine = try createCloudRenderer(device: device)
+let state = scene(cloud: "cumulus", lighting: "gold", seed: 18)
+let view = frame(state.cloud, Double(target.width) / Double(target.height))
+try engine.draw(state, camera: view, time: 0,
+                options: DrawOptions(accumulate: false), into: target)
+try engine.draw(state, camera: view, time: 1.0 / 60, into: target)
+try engine.still(state, camera: view, time: 10, into: target)
+try engine.waitForCompletion()
+let samples = try engine.profile()
+engine.dispose()
+```
+
+The seven locally generated stages are compiled at renderer initialization. The field and light stages run one kernel thread per voxel, preserving the original four-slice Z arithmetic. Sampling is mirrored on X/Z for the two deck families only. Internal row zero is the original GL bottom edge. Point positions use this same storage order. The final lens maps to the Metal destination's top edge. Validation reverses final readback into GL order; history, profiles, and volume readbacks require no flip. The validation driver handles all readback separately from ordinary frames.
+
+Run an observed draw schedule without a GPU, and actual offscreen rendering on Metal, as separate checks:
+
+    swift run -c release CloudLabCheck schedule .parity/swift-smoke .parity/webgl-smoke/request.json
+    node metal/tools/check-schedule.mjs .parity/webgl-smoke .parity/swift-smoke
+    swift run -c release CloudLabCheck metal .parity/metal .parity/webgl-smoke/request.json
+    node metal/tools/check-gpu.mjs .parity/webgl-smoke .parity/metal .parity/differences
+
+A missing GPU is an error, not a passing check. The standalone macOS path below compiles the same renderer source as one validation executable without SwiftPM. It additionally allows an offline, nonpersistent WebKit comparison on the same GPU. No simulator or developer account is involved. The offline page keeps the hash-checked JS functions and shaders; only module linkage and resource loading are replaced. Its CSP disables network loads. No generated source, browser page, noise asset or capture belongs in a commit.
+
+    node metal/tools/native-bundle.mjs .parity/native smoke cache inspect matrix authored wisp
+    node metal/tools/offline-reference.mjs .parity/oracle
+    (
+      cd .parity/native
+      shasum -a 256 -c SHA256SUMS
+      (cd ../oracle && shasum -a 256 -c SHA256SUMS)
+      xcrun --sdk macosx swiftc -Onone main.swift -o Check
+      xcrun --sdk macosx swiftc -parse-as-library -Onone ../oracle/ReferenceHost.swift -o ReferenceHost
+      ./ReferenceHost ../oracle/reference.html Resources/cells.dat smoke.json gl-smoke
+      ./Check metal native-smoke smoke.json
+    )
+    node metal/tools/check-gpu.mjs .parity/native/gl-smoke .parity/native/native-smoke .parity/diff-apple
+
+Use fresh output folders for each run. For other groups, substitute the corresponding JSON file and output paths on both sides. Save both sets of environment records. Compare two browser captures from the same device first, repeat the Metal replay, then compare the two APIs. Hardware-to-software and same-device comparisons answer different questions; a nonzero pixel difference still fails the strict comparator.
