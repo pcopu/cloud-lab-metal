@@ -104,7 +104,7 @@ extension Resources {
         let target = images[frame.writeIndex]
         let render = try encoder(command,target)
         render.label = "Trace + construction"
-        render.setRenderPipelineState(programs.trace)
+        render.setRenderPipelineState(programs.tracePipeline(args))
         bind(render,args)
         render.setFragmentSamplerState(sampler,index:0)
         for (index,texture) in [cells,form,field,light,images[1-frame.writeIndex]].enumerated() {

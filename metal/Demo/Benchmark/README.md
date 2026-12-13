@@ -21,7 +21,7 @@ Use a fresh output folder. Keep other rendering workloads stopped or completely 
 
 - **web**: ephemeral WKWebView, pinned original WebGL 2 code with its original context settings. No browser profile or network. WebGL GPU query data are included only if supported, available and not disjoint.
 - **metal**: unchanged generic trace pipeline and the same scene, pixel dimensions, poses, quality and history policy as the WebGL run. Command-buffer GPU intervals and CPU submission times are distinct fields.
-- **special**: diagnostic constant folding within the composite cumulus trace stage, only for this quality-0, no-accumulation flight. No other scenario is eligible. This does not change the production engine.
+- **special**: constant folding within the composite cumulus trace stage. The production renderer can select this shader only when kind, quality, diagnostic mode and history blend are all exactly zero. Any other combination, a changed shader digest, or a failed optional compile uses the full shader. The fixed-workload probe forces one pipeline per run; the live flight below keeps the real dispatch decision.
 - **pixels**: compare full 8-bit RGBA outputs from generic and specialized rendering across eleven frames. Keep raw differences even when small. Separately compare 80 pairs of formation builds and their packed lobe data, offsets and voxel bytes. Ordering alternates between the two Swift implementations. Seed timings are not display FPS.
 
 Each run includes first frame, seed change, light change, reset, 12 warmups and 108 measured frames in three sections of Sun gate. The plan digest, dimensions, variant, engine setup time in milliseconds and all per-frame records are in each result. Reject mismatched plan hashes. Report cold interactions separately. Calculate FPS from elapsed samples, not the average of instantaneous reciprocals. Run the second pass in reverse to expose warm-up or order effects.
@@ -49,7 +49,7 @@ node metal/Demo/Benchmark/cadence.mjs .parity/cadence
 
 The app comparison uses the actual old and current presentation loops with a fixed camera/scene per submitted frame. Browser frames are drawn on requestAnimationFrame. Metal draws are timed via drawable [presentedTime](https://developer.apple.com/documentation/metal/mtldrawable/presentedtime), counting a zero timestamp as a dropped present. WebKit reports callback timing only. A skipped busy tick does not mean a rendered frame was dropped. The nominal refresh counts are estimates, not measurements of physical scanout. Keep setup and first interaction timings separate from steady state.
 
-The optional `special` variant uses the same diagnostic trace specialization as the offscreen probe. To measure it, run `web original paced special special paced original web` and pass `--special` to the reader. Never infer a visual pass solely from a timing improvement.
+The optional `special` variant uses the same trace specialization as the offscreen probe. To measure it, run `web original paced special special paced original web` and pass `--special` to the reader. Never infer a visual pass solely from a timing improvement.
 
 The fixed-index display run isolates clock and submission changes. Its two
 native arms use a common engine with separately selected old/current shape

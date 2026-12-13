@@ -93,23 +93,10 @@ private enum Probe {
     }
 
     static func source(_ data: Data) throws -> Data {
-        guard digest(data) == "3ceead6c2bfff3d0acb057b106c7824891f3a8a50d3ff85cf50d3c1b1c6f8361"
-            else { fail("Unverified shader.") }
+        let sha = digest(data)
+        guard sha == FlightTrace.pin else { fail("Unverified shader.") }
         guard variant == "special" || variant == "pixels" && specializing else { return data }
-        // This diagnostic changes no density, sampling, resolution or time.
-        // Make runtime invariants literal only within the trace stage.
-        var msl = String(decoding:data,as:UTF8.self)
-        guard let start = msl.range(of:"inline float4 traceFrame_noise3(")?.lowerBound,
-              let end = msl.range(of:"inline float3 finishFrame_")?.lowerBound, start < end
-            else { fail("Shader boundaries changed.") }
-        let stage = String(msl[start..<end])
-        var code = stage
-        for (expression,value) in [("int(clParams.kind.x)","0"),("int(clParams.quality.x)","0"),
-                                    ("int(clParams.diagnostic.x)","0"),("clParams.blend.x","0.f")] {
-            guard code.contains(expression) else { fail("Specialization input missing.") }
-            code = code.replacingOccurrences(of:expression,with:value)
-        }
-        msl.replaceSubrange(start..<end,with:code)
+        guard let msl = FlightTrace.source(data,digest:sha) else { fail("Specialization unavailable.") }
         return Data(msl.utf8)
     }
     static var specializing = false

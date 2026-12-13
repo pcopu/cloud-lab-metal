@@ -44,7 +44,11 @@ const current = once(now.puff,'        records.append(',[
   '        records.append('
 ].join('\n'));
 const paired = once(engine,now.puff,old+current);
-const instrumented = once(paired,'try CloudResource.data("CloudLab.metal.txt")',
+// The fixed-work probe isolates one shader each way. Do not accidentally
+// let the generic arm choose the fast path on eligible frames too. The live
+// probe builds the actual automatic dispatch path, without this edit.
+const fixed = once(paired,'flightTrace = Self.makeFlightTrace(source,device,options)','flightTrace = nil');
+const instrumented = once(fixed,'try CloudResource.data("CloudLab.metal.txt")',
     'try Probe.source(CloudResource.data("CloudLab.metal.txt"))');
 if (process.argv.includes('--display')) {
   const { visible } = await import('./display.mjs');

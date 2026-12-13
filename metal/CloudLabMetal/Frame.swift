@@ -184,3 +184,35 @@ struct Frame {
         return values
     }
 }
+
+// The default moving flight has four exact zero inputs. Expose them as
+// constants only for this draw, without changing the shader ABI, the ray
+// count, history, or the general program used by all other combinations.
+enum FlightTrace {
+    static let pin = "3ceead6c2bfff3d0acb057b106c7824891f3a8a50d3ff85cf50d3c1b1c6f8361"
+
+    static func matches(_ args: [SIMD4<Float>]) -> Bool {
+        func zero(_ slot: Slot) -> Bool { args[slot.rawValue].x.bitPattern == 0 }
+        return args.count == Slot.allCases.count && zero(.kind) && zero(.quality)
+            && zero(.diagnostic) && zero(.blend)
+    }
+
+    // Reject any unmeasured source version. Baking, the lens, and all other
+    // stages still use the untouched library even on this path.
+    static func source(_ data: Data, digest: String) -> String? {
+        guard digest == pin else { return nil }
+        var msl = String(decoding:data,as:UTF8.self)
+        guard let start = msl.range(of:"inline float4 traceFrame_noise3(")?.lowerBound,
+              let end = msl.range(of:"inline float3 finishFrame_")?.lowerBound, start < end
+            else { return nil }
+        let stage = String(msl[start..<end])
+        var code = stage
+        for (expression,value) in [("int(clParams.kind.x)","0"),("int(clParams.quality.x)","0"),
+                                    ("int(clParams.diagnostic.x)","0"),("clParams.blend.x","0.f")] {
+            guard code.contains(expression) else { return nil }
+            code = code.replacingOccurrences(of:expression,with:value)
+        }
+        msl.replaceSubrange(start..<end,with:code)
+        return msl
+    }
+}

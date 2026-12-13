@@ -1,6 +1,7 @@
 #if canImport(Metal)
 import Foundation
 import Metal
+import CryptoKit
 
 public struct CloudError: LocalizedError {
     public let errorDescription: String?
@@ -21,6 +22,7 @@ func wait(_ command: MTLCommandBuffer) throws {
 final class Programs {
     let field, light: MTLComputePipelineState
     let trace, points, lens, probe: MTLRenderPipelineState
+    private let flightTrace: MTLRenderPipelineState?
     let bounded, mirrored: MTLSamplerState
     private let library: MTLLibrary
     private var blueFirst: MTLRenderPipelineState?
@@ -60,11 +62,27 @@ final class Programs {
         field = try kernel("bakeField")
         light = try kernel("bakeLight")
         trace = try Self.render(lib,"traceFrame")
+        flightTrace = Self.makeFlightTrace(source,device,options)
         points = try Self.render(lib,"pointFragment",points:true)
         lens = try Self.render(lib,"finishFrame")
         probe = try Self.render(lib,"sampleProfile")
         bounded = try sampler(false)
         mirrored = try sampler(true)
+    }
+
+    // Compile once at setup, never in response to a camera or mode change.
+    // A device that cannot compile this optional path keeps the full shader.
+    private static func makeFlightTrace(_ source: Data, _ device: MTLDevice,
+                                        _ options: MTLCompileOptions) -> MTLRenderPipelineState? {
+        let digest = SHA256.hash(data:source).map { String(format:"%02x",$0) }.joined()
+        guard let code = FlightTrace.source(source,digest:digest),
+              let specialized = try? device.makeLibrary(source:code,options:options) else { return nil }
+        return try? render(specialized,"traceFrame")
+    }
+
+    func tracePipeline(_ args: [SIMD4<Float>]) -> MTLRenderPipelineState {
+        if let flightTrace, FlightTrace.matches(args) { return flightTrace }
+        return trace
     }
 
     private static func render(_ lib: MTLLibrary, _ fragment: String, points: Bool = false,
