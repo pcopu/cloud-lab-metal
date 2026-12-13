@@ -1,5 +1,7 @@
 # Same-device timing
 
+See the [Apple M2 comparison](RESULTS.md) for the measured costs, timing limits and image differences.
+
 Run an independent local WebKit renderer and the Swift Metal backend on the **same Mac**, one at a time. This harness measures serialized frame cost. A one-pixel synchronous read on both sides prevents benchmarks from timing only command submission. The read itself costs something on each system; **these are not display frame rates**.
 
 Use a checkout that contains commit `5d08556c` in Git history for the baseline application and its original formation builder. Use the offline oracle produced from clean [42bc75d4](https://github.com/pcopu/cloud-lab-metal/commit/42bc75d470c846935c73bac117730656a1226d68) with the six named replay groups. The folder used below contains its native validation input, Resources and isolated reference.html. No original/generated resources are packaged by this timing tool. The build refuses an unexpected oracle, Metal shader, noise or definition hash.

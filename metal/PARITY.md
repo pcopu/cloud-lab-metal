@@ -41,6 +41,12 @@ These exercise all seven display passes, slice/reveal/assembly endpoints and mid
 
 Field and light comparisons sample the first, middle and last Z slices when requested, not whole 3D textures. The reports contain 289 nonzero residual images. Each PNG was decoded and its dimensions, checksums and RGB/alpha planes independently checked against the corresponding raw byte differences. Generate them locally with [check-gpu.mjs](tools/check-gpu.mjs); the output shows RGB at left and alpha at right without gain.
 
+## Full-size and optimized captures
+
+The first two sealed authored sequences add **10 landscape frames at 1280×720**, 24 draws. WebKit and native scheduling and lobe records agree. All ten images have at least one difference: **64,300 of 9,216,000 pixels** (0.698%). Maximum absolute differences were 2, 3, 2, 0 levels and means were 0.00344260, 0.00238411, 0.00143522, 0. These single pairs are separate from the twice-repeated groups above. They do not establish the portrait or wisp results.
+
+The later [M2 timing study](Demo/Benchmark/RESULTS.md) compared **two Metal pipelines**, not Metal against WebGL. It found 123 changed pixels in 10,994,027 with a maximum 1-level difference. Its numeric result is not added to the cross-API counts.
+
 ## Earliest divergence
 
 In the smoke group's initial frame the first differing **observed** stage is the field, at (58, 52, 80): green 205 in WebGL, 204 in Metal. The light cache differs at (70, 19, 48): red 157 vs 156. The initial final image itself is identical. The matrix's largest final error occurs in the landscape stratocumulus/ember case. The six differing probe samples are green only: mammatus/silver indices 98 and 99 (119→120, 44→45), and sea/dawn index 108 (37→38), in both orientations.
@@ -49,7 +55,7 @@ Separate diagnostic runs before sealing exposed a pre-quantization field differe
 
 ## Capture identity and outstanding checks
 
-The native bundles were built from clean commit `42bc75d470c846935c73bac117730656a1226d68`, tree `5a7470666f71ee97bf072ca303651b35541d6b73`. Later reader and documentation commits did not change the inputs, renderer or executable used for these captures. SHA-256 digests for this run:
+The native bundles were built from clean commit `42bc75d470c846935c73bac117730656a1226d68`, tree `5a7470666f71ee97bf072ca303651b35541d6b73`. The captures above predate the faster formation builder and optional trace pipeline. They describe this pinned baseline, not a fresh capture of every later revision. SHA-256 digests for this run:
 
 | Item | SHA-256 |
 | --- | --- |
@@ -58,6 +64,6 @@ The native bundles were built from clean commit `42bc75d470c846935c73bac11773065
 | Locally generated Metal source | `3ceead6c2bfff3d0acb057b106c7824891f3a8a50d3ff85cf50d3c1b1c6f8361` |
 | Offline WebGL page | `c0e905286eca7996e53a77031d76ae529fa31f508c2747a419257c18d24d91b1` |
 
-1. Complete paired 1280×720, 720×1280 and 1920×1080 native runs. A stopped run without a seal is not counted. Keep independent reset sequences together and check the ten wisp regions as one ordered track.
+1. Complete the remaining 720×1280 and 1920×1080 pairs and repeat the full-resolution captures. A stopped run without a seal is not counted. Keep independent reset sequences together and check the ten wisp regions as one ordered track.
 2. Resolve the residual field, light, probe and image discrepancies. Preserve strict comparisons and retain per-backend repeat evidence for any new candidate.
 3. Confirm upstream rights before distributing generated translations, reference data or a derived binary. [Upstream PR #2](https://github.com/lovisdotio/cloud-lab/pull/2) is not a license grant.

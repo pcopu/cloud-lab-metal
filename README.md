@@ -32,7 +32,7 @@ try renderer.waitForCompletion()
 renderer.dispose()
 ```
 
-Create the renderer once per ordered stream. Keep it between frames for cache reuse, provide your own time and camera, and dispose it when done. [API, build and verification instructions](metal/README.md) · [Measured results and open differences](metal/PARITY.md).
+Create the renderer once per ordered stream. Keep it between frames for cache reuse, provide your own time and camera, and dispose it when done. [API, build and verification instructions](metal/README.md) · [Measured results and open differences](metal/PARITY.md) · [Apple M2 timing](metal/Demo/Benchmark/RESULTS.md).
 
 ### Reference and rights
 
