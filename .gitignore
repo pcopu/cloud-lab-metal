@@ -2,3 +2,7 @@
 .env*
 .vercel/
 node_modules/
+/.parity/
+/.build/
+/.swiftpm/
+/metal/Generated/
