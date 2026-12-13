@@ -60,22 +60,47 @@ final class Scaffold {
         let units = 127.5 / 0.84
         let width = units * blend
         let slope = units * smallest
-        for iz in zs {
-            let dz = (Double(iz) - center.z) / axes.z
-            for iy in ys {
-                let dy = (Double(iy) - center.y) / axes.y
-                let side = dz * dz + dy * dy
-                guard side <= cutoff else { continue }
-                let row = (iz * size.y + iy) * size.x
-                for ix in xs {
-                    let dx = (Double(ix) - center.x) / axes.x
-                    let squared = side + dx * dx
-                    guard squared <= cutoff else { continue }
-                    let value = 127.5 + slope * (1 - squared.squareRoot())
-                    let old = Double(voxels[row + ix])
-                    let overlap = max(0, width - abs(value - old))
-                    let smooth = max(value, old) + 0.25 * overlap * overlap / width
-                    voxels[row + ix] = UInt8(min(255, smooth + 0.5))
+        guard !xs.isEmpty && !ys.isEmpty && !zs.isEmpty else { return }
+        // Divide and square each coordinate once, in the same precision.
+        // The temporary storage is bounded by grid width + height (192
+        // Doubles). Keep the original (z² + y²) + x² evaluation order.
+        withUnsafeTemporaryAllocation(of: Double.self, capacity: xs.count + ys.count) { xy in
+            let x2 = UnsafeMutableBufferPointer(rebasing:xy.prefix(xs.count))
+            let y2 = UnsafeMutableBufferPointer(rebasing:xy.suffix(ys.count))
+            for i in x2.indices {
+                let dx = (Double(xs.lowerBound + i) - center.x) / axes.x
+                x2.initializeElement(at: i, to: dx * dx)
+            }
+            for j in y2.indices {
+                let dy = (Double(ys.lowerBound + j) - center.y) / axes.y
+                y2.initializeElement(at: j, to: dy * dy)
+            }
+            defer { xy.deinitialize() }
+            voxels.withUnsafeMutableBufferPointer { voxels in
+                for iz in zs {
+                    let dz = (Double(iz) - center.z) / axes.z
+                    for iy in y2.indices {
+                        let side = dz * dz + y2[iy]
+                        guard side <= cutoff else { continue }
+                        let row = (iz * size.y + iy + ys.lowerBound) * size.x + xs.lowerBound
+                        for ix in x2.indices {
+                            let squared = side + x2[ix]
+                            guard squared <= cutoff else { continue }
+                            let value = 127.5 + slope * (1 - squared.squareRoot())
+                            let old = Double(voxels[row + ix])
+                            // Outside the smoothing band overlap is exactly
+                            // zero: retain the previous byte or store the new
+                            // rounded value without a divide.
+                            if old - value >= width { continue }
+                            if value - old >= width {
+                                voxels[row + ix] = UInt8(min(255, value + 0.5))
+                                continue
+                            }
+                            let overlap = width - abs(value - old)
+                            let smooth = max(value, old) + 0.25 * overlap * overlap / width
+                            voxels[row + ix] = UInt8(min(255, smooth + 0.5))
+                        }
+                    }
                 }
             }
         }
