@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { strict as assert } from 'node:assert';
 import { revision, pinned, digest } from './pin.mjs';
 
-const noise = pinned()['engine/cells.dat'];
+import { observePassage } from './passage.mjs';
+const source = pinned();
+const noise = source['engine/cells.dat'];
 const { clouds, lighting, scene, frame } = await import('../../engine/index.mjs');
 const { buildForm } = await import('../../engine/forms.mjs');
 const { Camera, flight, aim } = await import('../../examples/camera.mjs');
@@ -72,6 +74,9 @@ for (const route of request.routes) {
     fixtures.motions.push({state, observations});
   }
 }
+fixtures.passages = [];
+for (const reduced of [false,true]) fixtures.passages.push(
+  await observePassage(source['examples/index.html'],Camera,recipe,reduced));
 json('host.json', fixtures);
 console.log('Pinned', revision, 'noise', fixtures.noise);
 for (const key of Object.keys(fixtures)) if (Array.isArray(fixtures[key])) console.log(key,fixtures[key].length);

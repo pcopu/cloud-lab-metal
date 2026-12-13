@@ -33,6 +33,38 @@ private struct Motion: Encodable {
     let observations: [Observation]
 }
 
+private struct PassageStep: Encodable {
+    let count: Int
+    let label: String
+    let pixels: SIMD2<Int>
+    let state: Scene
+    let view: View
+    let time: Double
+    let quality: Int
+    let accumulate: Bool
+
+    static func record(_ reduced: Bool) -> [PassageStep] {
+        let page = Passage(width:1920,height:1080,scale:2,reducedMotion:reduced)
+        var history: [PassageStep] = []
+        var draws = 0
+        func snap(_ rendered: Bool = true) {
+            if rendered { draws += 1 }
+            history.append(PassageStep(count:draws,label:page.label,pixels:page.pixels,state:page.scene,
+                                       view:page.camera.view,time:page.time,quality:page.quality,accumulate:page.accumulate))
+        }
+        snap()
+        for now in [0.0,16,216,232] { snap(page.tick(milliseconds:now)) }
+        page.toggle(); snap()
+        for now in [315.0,347] { snap(page.tick(milliseconds:now)) }
+        for (w,h,r) in [(390.0,844.0,3.0),(360,740,1),(965,615,1.5),(1920,1080,1)] {
+            page.resize(width:w,height:h,scale:r); snap()
+        }
+        page.toggle(); snap()
+        for now in [380.0,400,8000] { snap(page.tick(milliseconds:now)) }
+        return history
+    }
+}
+
 private struct ResultSet: Encodable {
     let revision = sourceRevision
     var forms: [Geometry] = []
@@ -40,6 +72,7 @@ private struct ResultSet: Encodable {
     var frames: [Projection] = []
     var flights: [View] = []
     var motions: [Motion] = []
+    let passages = [false,true].map(PassageStep.record)
 }
 
 public enum HostCheck {

@@ -9,7 +9,7 @@ actual.noise = digest(data(candidate, 'cells.dat'));
 if (expected.revision !== revision || actual.revision !== revision) throw Error('Revision mismatch');
 let maxError = 0, total = 0, discrepancies = 0;
 function mismatch(message) {
-  if (++discrepancies <= 12) console.error(message);
+  if (++discrepancies <= 12) console.error(message.slice(0,300));
 }
 function compare(a,b,path) {
   if (a === b) return;
@@ -19,7 +19,7 @@ function compare(a,b,path) {
     return;
   }
   // Only trigonometric host computations may differ at the last few bits of a double.
-  if (typeof a === 'number' && typeof b === 'number' && /\.(frames|flights|motions)\./.test(path)
+  if (typeof a === 'number' && typeof b === 'number' && /\.(frames|flights|motions|passages)\./.test(path)
       && !/\.(state|aims)\./.test(path) && Math.abs(a-b) <= 1e-11) {
     maxError = Math.max(maxError, Math.abs(a-b)); return;
   }
