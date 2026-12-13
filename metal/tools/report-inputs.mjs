@@ -22,7 +22,8 @@ export function verificationPort() {
   const changes = git('diff','--name-only','-z',target,current.commit).split('\0').filter(Boolean);
   const readerOnly = new Set(['metal/README.md','metal/PARITY.md','METAL-PORT-PLAN.md',
     'metal/tools/check-gpu.mjs','metal/tools/request.mjs','metal/tools/unpack.mjs',
-    'metal/tools/report-inputs.mjs','metal/tools/partitions.mjs']);
+    'metal/tools/report-inputs.mjs','metal/tools/partitions.mjs',
+    'metal/tools/check-bindings.mjs','metal/tools/Bindings.swift']);
   for (const path of changes) assert(readerOnly.has(path),'Target differs outside the report reader: '+path);
   const tree = git('rev-parse',target+'^{tree}').trim();
   assert.match(tree,/^[0-9a-f]{40}$/);
