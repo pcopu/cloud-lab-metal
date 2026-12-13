@@ -18,7 +18,7 @@ public enum MetalCheck {
         guard let device = MTLCreateSystemDefaultDevice() else { throw CloudErrorForCheck("No system Metal device.") }
         let info = [
             "gpu":device.name, "system":ProcessInfo.processInfo.operatingSystemVersionString,
-            "compiler":"Metal runtime, MSL 2.4, fastMathEnabled=false", "revision":sourceRevision
+            "compiler":"Metal runtime, MSL 2.4, fast mode + fast functions", "revision":sourceRevision
         ]
         print("Rendering \(spec.frames.count) frames on \(device.name)")
         try save("request.json",Data(contentsOf:input))

@@ -28,7 +28,17 @@ final class Programs {
     init(_ device: MTLDevice) throws {
         let source = try CloudResource.data("CloudLab.metal.txt")
         let options = MTLCompileOptions()
-        options.fastMathEnabled = false
+        // ANGLE's Metal backend uses fast intrinsics for programs without isnan/isinf.
+        #if compiler(>=6.0)
+        if #available(macOS 15.0, iOS 18.0, *) {
+            options.mathMode = .fast
+            options.mathFloatingPointFunctions = .fast
+        } else {
+            options.fastMathEnabled = true
+        }
+        #else
+        options.fastMathEnabled = true
+        #endif
         options.languageVersion = .version2_4
         let lib = try device.makeLibrary(source:String(decoding:source,as:UTF8.self),options:options)
         library = lib
