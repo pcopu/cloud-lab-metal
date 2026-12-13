@@ -8,19 +8,19 @@ public enum MetalCheck {
     public static func run(output: URL, input: URL) throws {
         #if canImport(Metal)
         let spec = try Replay.load(input)
-        let fm = FileManager.default
-        try fm.createDirectory(at:output,withIntermediateDirectories:true)
-        let marker = output.appendingPathComponent("complete.json")
-        if fm.fileExists(atPath:marker.path) { try fm.removeItem(at:marker) }
-        func save(_ name: String, _ data: Data) throws {
-            try data.write(to:output.appendingPathComponent(name),options:.atomic)
+        let capture = try Capture(output)
+        let save = capture.emit
+        let shader = try CloudResource.shaderSource()
+        guard Capture.hash(shader) == CaptureBuild.metal,
+              Capture.hash(try CloudResource.noise()) == CaptureBuild.noise else {
+            throw CloudErrorForCheck("Metal resources differ from the prepared revision.")
         }
         guard let device = MTLCreateSystemDefaultDevice() else { throw CloudErrorForCheck("No system Metal device.") }
         let info = [
             "gpu":device.name, "system":ProcessInfo.processInfo.operatingSystemVersionString,
             "compiler":"Metal runtime, MSL 2.4, fast mode + fast functions", "revision":sourceRevision
         ]
-        print("Rendering \(spec.frames.count) frames on \(device.name)")
+        if capture.directory != nil { print("Rendering \(spec.frames.count) frames on \(device.name)") }
         try save("request.json",Data(contentsOf:input))
         try save("environment.json",JSONEncoder().encode(info))
         let engine = try createCloudRenderer(device:device)
@@ -46,7 +46,7 @@ public enum MetalCheck {
                 try save(frame.id+".lobes",profile.lobes.withUnsafeBytes { Data($0) })
                 let metadata = Replay.Metadata(id:frame.id,draws:engine.lastDraws,counters:engine.counts)
                 try save(frame.id+".json",JSONEncoder().encode(metadata))
-                print(frame.id,engine.counts)
+                if capture.directory != nil { print(frame.id,engine.counts) }
             }
         }
         engine.dispose()
@@ -56,6 +56,7 @@ public enum MetalCheck {
         second.dispose()
         let complete = Replay.Completion(group:spec.group,frames:spec.frames.count)
         try save("complete.json",JSONEncoder().encode(complete))
+        try capture.seal(backend:"Metal",source:shader)
         #else
         throw CloudErrorForCheck("No Metal framework on this host. Run the host and schedule replays here instead.")
         #endif

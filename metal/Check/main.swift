@@ -19,7 +19,7 @@ do {
     default:
         throw CocoaError(.featureUnsupported)
     }
-    print("\(args[1]) replay written to \(args[2])")
+    if args[2] != "-" { print("\(args[1]) replay written to \(args[2])") }
 } catch {
     FileHandle.standardError.write(Data(("CloudLabCheck: \(error.localizedDescription)\n").utf8))
     exit(1)

@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pinned, checkout, revision } from './pin.mjs';
 import { catalog, recipes, routes } from './swift.mjs';
+import { cleanPort, swiftStamp } from './provenance.mjs';
 import { shaders } from './shaders.mjs';
 const inputs = pinned();
 const msl = shaders(inputs);
@@ -12,6 +13,7 @@ const families = Object.keys(source.clouds);
 const camera = await import('../../examples/camera.mjs');
 const motion = await import('../../examples/experiences.mjs');
 const products = new Map([
+  ['Validation/Generated/CaptureBuild.swift', swiftStamp(cleanPort(true))],
   ['CloudLabMetal/Generated/Resources/CloudLab.metal.txt', msl.source],
   ['CloudLabMetal/Generated/ShaderABI.swift', msl.swift],
   ['CloudLabMetal/Generated/Catalog.swift', catalog(source,revision)],

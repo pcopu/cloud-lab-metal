@@ -1,9 +1,12 @@
 // Produce an isolated, private, offline validation input for a host with a
 // recent macOS SDK. No package manager, Xcode project, signing or simulator.
+import './prepare.mjs';
+import { cleanPort } from './provenance.mjs';
 import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkout, digest, pinned } from './pin.mjs';
 import { cases } from './cases.mjs';
+cleanPort();
 const inputs = pinned();
 const folder = process.argv[2] || '.parity/native';
 if (existsSync(folder) && readdirSync(folder).length) throw Error('Use a fresh empty directory');
@@ -20,7 +23,8 @@ const files = [
   'CloudLabMetal/Generated/Catalog','CloudLabMetal/Generated/Recipes','CloudLabMetal/Generated/ShaderABI',
   'CloudLabMetal/Scene','CloudLabMetal/Scaffold','CloudLabMetal/Frame','CloudLabMetal/Device',
   'CloudLabMetal/Rendering','CloudLabMetal/Readback','Flight/Generated/Paths','Flight/Camera',
-  'Flight/Passage','Flight/RenderPassage','Validation/Replay','Validation/HostCheck','Validation/MetalCheck','Check/main'
+  'Flight/Passage','Flight/RenderPassage','Validation/Generated/CaptureBuild','Validation/Capture',
+  'Validation/Replay','Validation/HostCheck','Validation/MetalCheck','Check/main'
 ];
 for (const item of files) {
   const source = readFileSync(checkout+'metal/'+item+'.swift','utf8')

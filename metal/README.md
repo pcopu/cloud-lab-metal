@@ -22,7 +22,8 @@ The SwiftPM library CloudLabMetal exposes clouds, lighting, defaults, scene, orb
 The optional reference driver loads Playwright from Node's module path. Install it in a local tools environment (e.g. npm install --prefix metal/tools --no-save --package-lock=false playwright), then install its Chromium or point CHROME at a suitable executable. Set SWIFTSHADER=1 explicitly for a software reference if no hardware WebGL 2 device is available.
 
     node metal/tools/webgl.mjs smoke
-    node metal/tools/check-gpu.mjs .parity/webgl-smoke .parity/metal .parity/differences
+    node metal/tools/webgl.mjs smoke .parity/webgl-smoke-again
+    node metal/tools/check-gpu.mjs .parity/webgl-smoke .parity/webgl-smoke-again .parity/repeat --repeat
 
 Repeat with cache, inspect, matrix, authored and wisp. Each group starts with a fresh renderer. The full "all" run instead shares one renderer throughout. The authored and wisp sets intentionally run at full resolution and can be slow on software GL. To generate identical request JSON on a second host without installing a browser, use node metal/tools/request.mjs smoke. Always compare runs made with the exact same request bytes.
 
@@ -74,3 +75,21 @@ A missing GPU is an error, not a passing check. The standalone macOS path below 
     node metal/tools/check-gpu.mjs .parity/native/gl-smoke .parity/native/native-smoke .parity/diff-apple
 
 Use fresh output folders for each run. For other groups, substitute the corresponding JSON file and output paths on both sides. Save both sets of environment records. Compare two browser captures from the same device first, repeat the Metal replay, then compare the two APIs. Hardware-to-software and same-device comparisons answer different questions; a nonzero pixel difference still fails the strict comparator.
+
+## Capture provenance and transport
+
+Generate capture inputs and make comparisons from the same clean commit. Always rerun preparation after switching commits. Ordinary development builds are permitted with changes, but get a zero stamp and cannot certify a replay. Each new GPU capture ends with a seal that binds the exact port commit and tree, upstream revision, backend, executable, request, shader or reference source, per-run UUID and every output file. A seal is a consistency check, not a signature. Verify the bundle and executable digests independently when transferring between hosts. The checker requires fresh directories and rejects modified or mixed output. Its default order is WebGL, Metal. The optional `--repeat` flag instead requires two different runs of the same executable and backend on the same environment.
+
+To limit scratch storage, the two native validation programs can stream captures directly to gzip. Enable pipefail, keep stdout dedicated to the stream and verify both commands succeeded. Run from the repository root after building the offline tools:
+
+    set -o pipefail
+    (
+      cd .parity/native
+      ./ReferenceHost ../oracle/reference.html Resources/cells.dat smoke.json - | gzip -n > ../browser.gz
+      ./Check metal - smoke.json | gzip -n > ../candidate.gz
+    )
+    node metal/tools/unpack.mjs .parity/browser.gz .parity/browser-stream
+    node metal/tools/unpack.mjs .parity/candidate.gz .parity/metal-stream
+    node metal/tools/check-gpu.mjs .parity/browser-stream .parity/metal-stream .parity/diff-stream
+
+The unpacker accepts only complete, bounded streams with a final inventory. Prefer individual groups to a combined replay on memory- or storage-constrained hosts. These commands never lower the comparison thresholds.

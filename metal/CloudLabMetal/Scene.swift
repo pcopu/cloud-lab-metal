@@ -68,5 +68,6 @@ public enum CloudResource {
         #endif
         return try Data(contentsOf: url)
     }
+    @_spi(Parity) public static func shaderSource() throws -> Data { try data("CloudLab.metal.txt") }
     public static func noise() throws -> Data { try data("cells.dat") }
 }
