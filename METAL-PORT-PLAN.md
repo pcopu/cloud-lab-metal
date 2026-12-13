@@ -2,7 +2,7 @@
 
 **Goal.** Run the same Cloud Lab scene on Metal and get the same result as WebGL 2. Preserve the inputs, defaults, camera paths, rendering order, intermediate data, diagnostics and visible output. Change only what the graphics API and host language require.
 
-**Status.** This is an implementation plan. The reference is Lovis Odin's [cloud-lab at f248776](https://github.com/lovisdotio/cloud-lab/tree/f248776f42401642afb877dee238faee870b957b). Keep the original [engine](engine/README.md), [example](examples/index.html) and [tests](tests/engine.test.mjs) runnable for side-by-side comparisons.
+**Status.** The [native implementation](metal/README.md) runs on Metal. The [comparison record](metal/PARITY.md) distinguishes passing checks from unresolved visual differences. The reference is Lovis Odin's [cloud-lab at f248776](https://github.com/lovisdotio/cloud-lab/tree/f248776f42401642afb877dee238faee870b957b). Keep the original [engine](engine/README.md), [example](examples/index.html) and [tests](tests/engine.test.mjs) runnable for side-by-side comparisons.
 
 The deliverable is one Metal renderer with Swift equivalents of the existing host functions and Metal Shading Language equivalents of the GLSL programs. Use an `MTLTexture` as the canvas destination. Keep the clock, camera and frame loop under caller control. The port adds no new effects, presets, quality modes or product integrations.
 

@@ -1,6 +1,6 @@
 # Metal parity lab
 
-Lovis Odin’s WebGL renderer at [f248776](https://github.com/lovisdotio/cloud-lab/tree/f248776f42401642afb877dee238faee870b957b) is the oracle. See the [parity contract](../METAL-PORT-PLAN.md). From the repository root, using Node 20+ and Swift 5.9+:
+Lovis Odin’s WebGL renderer at [f248776](https://github.com/lovisdotio/cloud-lab/tree/f248776f42401642afb877dee238faee870b957b) is the oracle. See the [parity contract](../METAL-PORT-PLAN.md) and [measured results and open differences](PARITY.md). From the repository root, using Node 20+ and Swift 5.9+:
 
     node --test tests/*.test.mjs
     node metal/tools/reference.mjs
