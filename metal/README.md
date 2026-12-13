@@ -93,3 +93,19 @@ To limit scratch storage, the two native validation programs can stream captures
     node metal/tools/check-gpu.mjs .parity/browser-stream .parity/metal-stream .parity/diff-stream
 
 The unpacker accepts only complete, bounded streams with a final inventory. Prefer individual groups to a combined replay on memory- or storage-constrained hosts. These commands never lower the comparison thresholds.
+
+## Resuming a full-resolution verification
+
+Use the four independent `authored.1` through `authored.4` sequences, or the ten independent `wisp.1` through `wisp.10` stills. Each authored request includes its reset frame, all three history frames and the eight-sample still in one process. Never split a history sequence or a still. Use the same sealed executables and environment for every part of one backend. For example:
+
+    for n in 1 2 3 4; do
+      node metal/tools/request.mjs "authored.$n" ".parity/native/authored.$n.json"
+    done
+
+Run each request as in the native streaming example, keeping its output separate. To resume after a failed run, discard only the incomplete stream and rerun that same part. Unpack each stream into a fresh directory named after its exact group, such as `.parity/gl-parts/authored.1` and `.parity/metal-parts/authored.1`. Once every part is present:
+
+    node metal/tools/check-gpu.mjs .parity/gl-parts .parity/metal-parts .parity/diff-authored
+
+The comparison also accepts a full capture on one side and a partitioned capture on the other. It checks each independent seal, the set of group names, all canonical inputs in their original order, and the same final images, intermediate data and profile bytes as before. The wisp range and jump check still runs over all ten samples. The output records each original run separately; it does not label multiple invocations as one uninterrupted run.
+
+Unpacking and comparison default to the current clean revision. To verify an older capture after a reader-only change, explicitly set `CLOUDLAB_VERIFY_COMMIT` to its full 40-character ancestor SHA. The reader rejects any other source differences, including changes to the original test cases, generators, WebGL capture, Swift runner, shader or renderer. Never select the revision from an untrusted artifact. This setting does not affect source generation or execution.

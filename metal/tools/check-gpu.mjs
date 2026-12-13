@@ -1,40 +1,35 @@
 // Compare bottom-left RGBA8 on both hosts. No "close enough" switch: failures
 // produce diagnostics and remain failures until a difference has been accounted for.
 import { deflateSync } from 'node:zlib';
-import { cleanPort, verifyCapture } from './provenance.mjs';
-import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { openRun, verificationPort } from './report-inputs.mjs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { strict as assert } from 'node:assert';
 import { revision, digest } from './pin.mjs';
-import { cases } from './cases.mjs';
 
-const [ref='.parity/webgl-smoke', observed='.parity/metal', out='.parity/differences', mode='pair'] = process.argv.slice(2);
-const read = (dir,file) => readFileSync(join(dir,file));
-const json = (dir,file) => JSON.parse(read(dir,file));
-const plan = json(ref,'request.json');
-assert.equal(plan.revision,revision);
-const canonical = await cases(plan.group);
-assert.deepEqual(plan,JSON.parse(JSON.stringify(canonical)));
-const port = cleanPort();
-const reference = verifyCapture(ref,canonical,port), candidate = verifyCapture(observed,canonical,port);
-assert.notEqual(reference.run,candidate.run,'Cannot compare a capture to itself');
+const [refPath='.parity/webgl-smoke', candidatePath='.parity/metal', out='.parity/differences', mode='pair'] = process.argv.slice(2);
+const port = verificationPort();
+const ref = await openRun(refPath,port), observed = await openRun(candidatePath,port);
+const read = (capture,file) => capture.read(file);
+const json = (capture,file) => JSON.parse(read(capture,file));
+const plan = ref.plan;
+const reference = ref.proof, candidate = observed.proof;
+assert.deepEqual(observed.plan,plan,'Different canonical replay inputs');
+for(const run of ref.runs) assert(!observed.runs.has(run),'Cannot compare a capture to itself');
 if(mode === '--repeat') {
   assert.equal(reference.backend,candidate.backend,'Different backends for repeat run');
   assert.equal(reference.executable,candidate.executable,'Executable changed between repeat runs');
-  assert.deepEqual(json(ref,'environment.json'),json(observed,'environment.json'),'Repeat environment changed');
+  assert.deepEqual(ref.environment,observed.environment,'Repeat environment changed');
 } else {
   assert.equal(mode,'pair','Expected --repeat or no fourth argument');
   assert.match(reference.backend,/^WebGL2\//);
   assert.equal(candidate.backend,'Metal');
 }
-assert.equal(digest(read(ref,'request.json')),digest(read(observed,'request.json')),'Different replay inputs');
-for(const dir of [ref,observed])
-  assert.deepEqual(json(dir,'complete.json'),{group:plan.group,frames:plan.frames.length});
 if(existsSync(out)) throw Error("Select a fresh report directory");
 mkdirSync(out,{recursive:true});
 const report = {
-  revision, group:plan.group, proofs:{reference,candidate}, reference:json(ref,'environment.json'),
-  candidate:json(observed,'environment.json'), frames:[], failures:[], wisp:{reference:[],candidate:[]},
+  revision, group:plan.group, proofs:{reference,candidate}, reference:ref.environment,
+  candidate:observed.environment, frames:[], failures:[], wisp:{reference:[],candidate:[]},
   summaries:{}, discrete:[]
 };
 const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32BE(n>>>0); return b; };

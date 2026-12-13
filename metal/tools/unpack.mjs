@@ -4,12 +4,13 @@ import { gunzipSync } from 'node:zlib';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { strict as assert } from 'node:assert';
-import { cases } from './cases.mjs';
-import { cleanPort, verifyCapture } from './provenance.mjs';
+import { cases } from './partitions.mjs';
+import { verifyCapture } from './provenance.mjs';
+import { verificationPort } from './report-inputs.mjs';
 
 const [archive,dir] = process.argv.slice(2);
 assert(archive && dir && !existsSync(dir),'Usage: node metal/tools/unpack.mjs CAPTURE.gz NEW_DIRECTORY');
-const port = cleanPort();
+const port = verificationPort();
 const limit = 400 * 1024 * 1024;
 const bytes = gunzipSync(readFileSync(archive), {maxOutputLength:limit});
 mkdirSync(dir,{recursive:true});
