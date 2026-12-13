@@ -75,6 +75,12 @@ export function summarize(run) {
       assert.equal(v.present===0,v.outcome==='dropped');
     }
   }
+  const submits = web ? null : rows.filter(r=>r.submit!==undefined).length;
+  const specialized = run.specializedSubmissions??null;
+  if(specialized!==null) {
+    assert(!web && Number.isInteger(specialized) && specialized>=0 && specialized<=submits);
+    if(run.source==='Before') assert.equal(specialized,0);
+  }
   function range(from,to) {
     const scheduled = rows.filter(v=>v.wall-first>=from && v.wall-first<to);
     const seen = scheduled.filter(displayed);
@@ -120,7 +126,7 @@ export function summarize(run) {
       nextGap:next&&web?next.clock-delivery.clock:null};
   }
   return {signal:run.signal,device:run.device,source:run.source,engine:run.engine,setup:run.ready,
-    cameraMaxError,elapsed:run.ended,simulated:rows.at(-1).time*1000,
+    submits,specialized,cameraMaxError,elapsed:run.ended,simulated:rows.at(-1).time*1000,
     deadlineOverrun:run.ended-stop,lastCallbackGap:run.ended-(rows.at(-1).wall-first),
     first:transition(0,warmup),steady:range(warmup,seedAt),
     seed:transition(seedAt,lightAt),light:transition(lightAt,stop),all:range(0,stop)};

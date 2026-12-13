@@ -30,7 +30,7 @@ Use `node metal/Demo/Benchmark/report.mjs .parity/timing` from the repository ro
 
 ## Visible scheduling
 
-Use a local checkout that includes the original app snapshot `5d08556c` in Git history. Run these separately from the GPU probe, with a quiet, unobstructed Retina screen. Each run briefly displays a nonactivating 1120×680-point test panel. This command is **not headless**.
+Use a local checkout that includes the original app snapshot `5d08556c` in Git history. Run these separately from the GPU probe, with a quiet, unobstructed Retina screen. Each run briefly displays a nonactivating 1120×680-point test panel. This command is **not headless**. Keep the display awake and the desktop unlocked. A sleeping display can suspend requestAnimationFrame entirely. The monitor rejects screen changes, sleep and full occlusion; it does not wake the display or turn a timeout into a zero-FPS score.
 
 ```sh
 node metal/Demo/Benchmark/stage.mjs .parity/cadence --display
@@ -93,6 +93,11 @@ clamp distinct. Compare each order's p95, p99, stalls and camera jumps, not
 just the pooled average. The browser reports callback times, including the
 one after each action, **not** physical presentation or an inferred drop count.
 This uses a temporary nonactivating panel; it does not touch an installed app.
+
+For each Metal run, compare `specialized` with `submits` to confirm which
+pipeline really ran. The older build has no specialization; on hardware
+where the optional pipeline failed to build, the new renderer still uses
+the generic path.
 
 The report counts both complete within-phase intervals and actual signals in
 the five-second wall window. A long gap crossing a phase boundary is visible

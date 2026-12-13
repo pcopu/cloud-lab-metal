@@ -7,7 +7,7 @@ const root = process.argv[2];
 assert(root,'Supply the cadence report directory');
 const order = ['web','original','paced'];
 if(process.argv.includes('--special')) order.push('special');
-let plan,nominal,scale;
+let plan,nominal,scale,screen;
 function stats(samples) {
   if(!samples.length) return null;
   assert(samples.every(f=>Number.isFinite(f) && f>=0));
@@ -33,6 +33,9 @@ const runs = [...order,...[...order].reverse()].map((variant,k)=>{
   plan ??= r.plan;
   nominal ??= r.nominalHz;
   scale ??= r.scale;
+  if(k===0) screen = r.screen;
+  assert.equal(r.screen,screen);
+  if(screen!==undefined) assert(Number.isInteger(screen));
   assert.match(plan,/^[0-9a-f]{64}$/);
   assert(nominal>0 && scale>=1.2);
   assert.equal(r.plan,plan);

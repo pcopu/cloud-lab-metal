@@ -3,6 +3,7 @@
 @MainActor
 private final class Cadence {
     static let shared = Cadence()
+    private var display: VisibleDisplay?
     let panel: NSPanel
     private var records: [[String:Double]] = []
     private var pending: [Int:MTLCommandBuffer] = [:]
@@ -27,6 +28,7 @@ private final class Cadence {
     }
 
     func show(_ view: NSView) {
+        display = VisibleDisplay(panel)
         panel.contentView = view
         panel.orderFrontRegardless()
         guard let screen = panel.screen,
@@ -104,6 +106,9 @@ private final class Cadence {
         var result = output
         result["nominalHz"] = nominal
         result["visibleAtFinish"] = panel.occlusionState.contains(.visible)
+        guard let displayCheck = self.display else { Probe.fail("No visible trial.") }
+        result["screen"] = displayCheck.id
+        displayCheck.finish()
         panel.orderOut(nil)
         try Probe.finish(result)
     }

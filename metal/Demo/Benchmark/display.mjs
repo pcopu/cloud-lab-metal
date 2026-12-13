@@ -28,6 +28,7 @@ export function visible(read, engine, save, baseline) {
   const probe = read('Demo/Benchmark/Probe.swift').split('@main\nprivate struct Run {')[0]
     .replace('try Probe.finish(report)','try Cadence.shared.report(report)');
   const source = [engine,probe,
+    read('Demo/Benchmark/Screen.swift'),
     old('Playback').replace(/\bPlayback\b/g,'OriginalPlayback'),observed(old('Sky'),true),
     read('Demo/Sources/Playback.swift'),observed(read('Demo/Sources/Sky.swift'),false),
     read('Demo/Benchmark/Visible.swift')].join('\n').replace(/^import CloudLab(?:Metal|Flight)[ \t]*$/gm,'');

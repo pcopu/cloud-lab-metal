@@ -90,9 +90,11 @@ enum Probe {
 @MainActor
 final class Live {
     static let shared = Live()
+    private var display: VisibleDisplay?
     private let panel: NSPanel
     private var trace = PassageTrace()
     private var screen: NSScreen?
+    private var flightFrames = 0
     private var ready = 0.0
     private var deviceName = ""
     private var pending: [Int:MTLCommandBuffer] = [:]
@@ -111,6 +113,7 @@ final class Live {
     }
 
     func show(_ view: NSView) {
+        display = VisibleDisplay(panel)
         panel.contentView = view
         panel.orderFrontRegardless()
         guard let target = panel.screen, panel.backingScaleFactor >= 1.2,
@@ -152,7 +155,8 @@ final class Live {
         }
     }
 
-    func submitted(_ command: MTLCommandBuffer?) {
+    func submitted(_ command: MTLCommandBuffer?, flight: Bool) {
+        if flight { flightFrames += 1 }
         guard let command else { Probe.fail("Missing submitted Metal buffer.") }
         let index = trace.samples.count-1
         let cost = Probe.clock()-trace.samples[index].wall
@@ -176,7 +180,8 @@ final class Live {
         do {
             let rows = try JSONSerialization.jsonObject(with:JSONEncoder().encode(trace.samples))
             try report(["backend":"Metal","device":deviceName,"ready":ready,"signal":"presentedTime",
-                        "ended":ended,"scale":panel.backingScaleFactor,"records":rows])
+                        "ended":ended,"scale":panel.backingScaleFactor,
+                        "specializedSubmissions":flightFrames,"records":rows])
         } catch { Probe.fail(error.localizedDescription) }
     }
 
@@ -192,6 +197,8 @@ final class Live {
         output["width"] = trace.plan.width
         output["height"] = trace.plan.height
         output["nominalHz"] = screen.maximumFramesPerSecond
+        guard let displayCheck = self.display else { Probe.fail("No visible trial.") }
+        displayCheck.finish()
         panel.orderOut(nil)
         let data = try JSONSerialization.data(withJSONObject:output,options:[.sortedKeys])
         try FileHandle.standardOutput.write(contentsOf:data)

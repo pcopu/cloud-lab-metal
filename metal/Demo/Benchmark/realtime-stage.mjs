@@ -36,8 +36,10 @@ function observe(input, installed) {
       '            Live.shared.skip("drawable")\n            permits.signal()\n            return');
   code = once(code,'            try renderer.draw(session.state,',
       '            Live.shared.begin(drawable,acquisition:acquisition)\n            try renderer.draw(session.state,');
+  const flight = installed ? 'false' :
+    'renderer.resources.map { $0.programs.tracePipeline($0.arguments) !== $0.programs.trace } ?? false';
   return once(code,'            invalid = false',
-      '            Live.shared.submitted(renderer.resources?.last)\n            invalid = false');
+      '            Live.shared.submitted(renderer.resources?.last,flight:'+flight+')\n            invalid = false');
 }
 
 mkdirSync(target,{recursive:true});
@@ -58,7 +60,7 @@ const end = probe.indexOf('@main\nprivate struct Run {');
 assert(begin>0 && end>begin);
 let browser = once(probe.slice(begin,end),'text.utf8.count < 100_000','text.utf8.count < 2_000_000');
 browser = once(browser,'try Probe.finish(report)','try Live.shared.report(report)');
-save('Live.swift',read(here+'Realtime.swift')+'\n#if os(macOS)\n'+browser+'\n#endif\n');
+save('Live.swift',read(here+'Screen.swift')+'\n'+read(here+'Realtime.swift')+'\n#if os(macOS)\n'+browser+'\n#endif\n');
 save('Realtime.js',read(here+'Realtime.js'));
 
 // Share the exact same offline fixture checks with the fixed-workload probe.
