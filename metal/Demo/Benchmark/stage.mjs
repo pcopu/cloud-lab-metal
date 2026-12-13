@@ -1,6 +1,7 @@
 // Build a source-only timing adapter. Generated definitions, shaders, noise
 // and the WebKit page never enter this directory. Use the same local oracle
 // directory as native-bundle.mjs and offline-page.mjs at validation time.
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { checkout, digest } from '../../tools/pin.mjs';
@@ -21,11 +22,33 @@ function once(text,pattern,patch) {
   return text.replace(pattern,patch);
 }
 const engine = parts.map(name=>read(name+'.swift').replace(/^import CloudLabMetal[ \t]*$/gm,'')).join('\n');
-const instrumented = once(engine,'try CloudResource.data("CloudLab.metal.txt")',
+// Reuse the shipped shape builder only for the installed-app comparison.
+// Reject drift outside that method rather than comparing a hybrid baseline.
+const baseline = file => execFileSync('git',['show',
+  '5d08556c776e64fa5fb09bc92642d5e29b825e46:metal/'+file],{cwd:checkout,encoding:'utf8'});
+function shape(source) {
+  const begin = source.indexOf('    func _puff(');
+  const end = source.indexOf('    func finish(');
+  if(begin<0 || end<=begin) throw Error('Scaffold changed');
+  return {puff:source.slice(begin,end),other:source.slice(0,begin)+source.slice(end)};
+}
+const now = shape(read('CloudLabMetal/Scaffold.swift'));
+const before = shape(baseline('CloudLabMetal/Scaffold.swift'));
+if (now.other !== before.other) throw Error('Refresh the installed app comparison');
+const old = once(before.puff,'func _puff(','private func installedPuff(');
+const current = once(now.puff,'        records.append(',[
+  '        if Probe.useOriginal {',
+  '            installedPuff(x,y,z,rx,ry,rz,blend)',
+  '            return',
+  '        }',
+  '        records.append('
+].join('\n'));
+const paired = once(engine,now.puff,old+current);
+const instrumented = once(paired,'try CloudResource.data("CloudLab.metal.txt")',
     'try Probe.source(CloudResource.data("CloudLab.metal.txt"))');
 if (process.argv.includes('--display')) {
   const { visible } = await import('./display.mjs');
-  visible(read,instrumented,save);
+  visible(read,instrumented,save,baseline);
 } else {
   save('Timing.swift',instrumented+'\n'+read('Demo/Benchmark/Probe.swift'));
   save('Web.js',read('Demo/Benchmark/Web.js'));

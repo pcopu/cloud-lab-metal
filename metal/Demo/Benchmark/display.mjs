@@ -1,6 +1,3 @@
-import { execFileSync } from 'node:child_process';
-import { checkout } from '../../tools/pin.mjs';
-
 // Keep the real scheduler and backpressure of each app version. The only
 // substituted input is a fixed sequence of poses shared by the WebGL client.
 function observed(sky, old) {
@@ -26,9 +23,8 @@ function observed(sky, old) {
   return sky;
 }
 
-export function visible(read, engine, save) {
-  const old = name => execFileSync('git',['show','5d08556c776e64fa5fb09bc92642d5e29b825e46:metal/Demo/Sources/'+name+'.swift'],
-    {cwd:checkout,encoding:'utf8'});
+export function visible(read, engine, save, baseline) {
+  const old = name => baseline('Demo/Sources/'+name+'.swift');
   const probe = read('Demo/Benchmark/Probe.swift').split('@main\nprivate struct Run {')[0]
     .replace('try Probe.finish(report)','try Cadence.shared.report(report)');
   const source = [engine,probe,

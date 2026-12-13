@@ -60,6 +60,38 @@ private enum Probe {
     }
     static func clock() -> Double { CACurrentMediaTime()*1000 }
 
+    static var useOriginal = variant == "original"
+
+    // Time a production seed change, not the currently displayed scene's
+    // steady-state GPU loop. Alternate order and compare full results outside
+    // the measured interval. The browser is not part of this CPU-only replay.
+    static func shapeReplay() -> [[String:Any]] {
+        defer { useOriginal = false }
+        var observations = [[String:Any]]()
+        let seeds: [UInt32] = [0,1,18,19,41,32767,44711,123456789,.max-1,.max]
+        for (i,seed) in seeds.enumerated() {
+            for (j,family) in clouds.keys.sorted().enumerated() {
+                var prior: Form?
+                var row: [String:Any] = ["family":family, "seed":seed]
+                let oldFirst = (i+j) % 2 == 0
+                for old in [oldFirst,!oldFirst] {
+                    useOriginal = old
+                    let begin = clock()
+                    let value = buildForm(family,seed)
+                    row[old ? "original" : "candidate"] = clock()-begin
+                    if let prior {
+                        guard prior.data == value.data, prior.lobes == value.lobes,
+                              prior.offset == value.offset else { fail("Shape changed.") }
+                        row["bytes"] = value.data.count + value.lobes.count * MemoryLayout<Float>.stride
+                    }
+                    prior = value
+                }
+                observations.append(row)
+            }
+        }
+        return observations
+    }
+
     static func source(_ data: Data) throws -> Data {
         guard digest(data) == "3ceead6c2bfff3d0acb057b106c7824891f3a8a50d3ff85cf50d3c1b1c6f8361"
             else { fail("Unverified shader.") }
@@ -169,7 +201,7 @@ private enum Probe {
             }
         }
         print(String(decoding:try JSONSerialization.data(withJSONObject:["plan":digest(try encode()),
-            "pixels":plan.width*plan.height,"frames":results],options:[.sortedKeys]),as:UTF8.self))
+            "pixels":plan.width*plan.height,"frames":results,"forms":shapeReplay()],options:[.sortedKeys]),as:UTF8.self))
     }
 }
 

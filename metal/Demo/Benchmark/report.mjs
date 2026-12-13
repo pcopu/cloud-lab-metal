@@ -41,6 +41,23 @@ function run(frames) {
     over16ms67:frames.filter(f=>f.wall>1000/60).length,
     over33ms33:frames.filter(f=>f.wall>1000/30).length};
 }
+function compareShapes(shapes) {
+  if (shapes === undefined) return null; // old offscreen records had no CPU pair
+  assert.equal(shapes.length,80);
+  const seeds = [0,1,18,19,41,32767,44711,123456789,4294967294,4294967295];
+  const families = [...new Set(shapes.map(v=>v.family))].sort();
+  assert.equal(families.length,8);
+  const times = rows=>({original:stats(rows.map(r=>r.original)),
+                        candidate:stats(rows.map(r=>r.candidate))});
+  for (const [i,r] of shapes.entries()) {
+    assert.equal(r.family,families[i%8]);
+    assert.equal(r.seed,seeds[Math.floor(i/8)]);
+    assert(Number.isInteger(r.bytes) && r.bytes>112*80*112);
+  }
+  return {pairs:shapes.length,exactBytes:shapes.reduce((n,r)=>n+r.bytes,0),...times(shapes),
+    byFamily:Object.fromEntries(families.map(name=>[name,times(shapes.filter(r=>r.family===name))]))};
+}
+
 const pool = {web:[],metal:[],special:[]};
 const runs = ['web','metal','special','special','metal','web'].map((variant,i)=>{
   const r = read((i+1)+'-'+variant);
@@ -66,4 +83,4 @@ const runs = ['web','metal','special','special','metal','web'].map((variant,i)=>
 });
 const pooled = Object.fromEntries(Object.entries(pool).map(([k,v])=>[k,run(v)]));
 console.log(JSON.stringify({type:'serialized cost (ms), not display FPS',plan:validity.plan,runs,pooled,
-  genericVsSpecializedPixels:summary},null,2));
+  seedChangeCPU:compareShapes(validity.forms),genericVsSpecializedPixels:summary},null,2));
