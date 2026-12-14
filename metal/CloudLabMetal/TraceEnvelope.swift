@@ -5,7 +5,7 @@ import Foundation
 enum TraceEnvelope {
     static let input = "e20b04019dfdeea8ef35ecf86679c049da5c9bc3c59077be47df567bc40b17b5"
 
-    static let output = "0087b265de2e212920f333d288237f9fb70956d6a7796d344d4926264291980e"
+    static let output = "fb7466b1f7e3dcf89387b56916ca46c915e970709d38239faae55645dd791a5f"
 
     static func source(_ flight: String, digest: (Data) -> String) -> String? {
         guard let result = source(flight,digest:digest(Data(flight.utf8))),
@@ -89,6 +89,9 @@ enum TraceEnvelope {
         return output + "\n" + kernels.replacingOccurrences(of:"/*CAMERA*/",with:String(flight[camera..<jitter]))
     }
 
+    // Clip to the occupied box expanded by full padding, including a
+    // texel. For individual slabs, trilinear support across a brick face
+    // reaches half a texel, not a full one. Keep the separate 0.015 guard.
     // 80x56x80 binary 2-voxel bricks in a padded 3D summed-volume table.
     // Integer prefix counts fit comfortably in uint. Each pass has one
     // writer per line; the three encoders run in order on the frame queue.
@@ -109,8 +112,8 @@ enum TraceEnvelope {
                     peak = max(peak,sourceField.read(p+corner).r);
                 }
                 // A sample can survive the original cull only above 0.323
-                // in the gated erosion range. Keep everything >= 0.30.
-                count += uint(peak >= 0.30f);
+                // in this range. Keep all red levels from 83/255 upward.
+                count += uint(peak >= 0.322f);
             }
             table[idx + x] = count;
         }
@@ -144,14 +147,48 @@ enum TraceEnvelope {
                              uint lane [[thread_index_in_threadgroup]]) {
         float2 pixel = float2(tile)*16.f + 8.f;
         /*CAMERA*/
-        // Farthest box corner plus 0.25 (max step < 0.107). Round
-        // up in eighths, then divide by 32 for exact binary endpoints.
-        float3 extent = abs(clParams.eye.xyz-clParams.origin.xyz)+clParams.span.xyz*0.5f;
-        float bin = ceil((length(extent)+0.25f)*8.f)*(1.f/256.f);
-        float lo = float(lane)*bin;
+        const uint top = 81u*57u*81u - 1u;
+        if (table[top] == 0u) {
+            if (lane == 0) result[tile.y*((uint(clParams.resolution.x)+15u)>>4u)+tile.x] = float2(20.f,0.f);
+            return;
+        }
+        float3 dims(80.f,56.f,80.f);
+        float3 center0 = clParams.origin.xyz;
+        float3 span0 = clParams.span.xyz;
+        float3 eye = clParams.eye.xyz;
+        float3 clipPad = pad.xyz + .004f;
+        float3 lowerBrick(table[top+1u],table[top+2u],table[top+3u]);
+        float3 upperBrick(table[top+4u],table[top+5u],table[top+6u]);
+        float3 lower = (lowerBrick/dims-.5f)*span0+center0-clipPad;
+        float3 upper = (upperBrick/dims-.5f)*span0+center0+clipPad;
+        // An occupied edge texel could be seen by clamp-to-edge even
+        // beyond this box. Treat those axes as extending indefinitely.
+        lower = select(lower,float3(-100.f),lowerBrick==0.f);
+        upper = select(upper,float3(100.f),upperBrick==dims);
+        // Tile-cone necessary constraints for raw t >= 0:
+        // (rd-eps)t <= upper-eye, (-rd-eps)t <= eye-lower.
+        // Ignoring near-zero slopes is conservative. Flooring the near
+        // endpoint and ceiling the far endpoint preserve bin boundaries.
+        float nearT=0.f, farT=length(abs(eye-center0)+span0*.5f)+.25f;
+        for (int dim=0; dim<3; ++dim) {
+            float slope1 = rd[dim]-pad.w;
+            float slope2 = -rd[dim]-pad.w;
+            if (slope1 < -.00001f) nearT=max(nearT,(upper[dim]-eye[dim])/slope1);
+            if (slope2 < -.00001f) nearT=max(nearT,(eye[dim]-lower[dim])/slope2);
+            if (slope1 > .00001f) farT=min(farT,(upper[dim]-eye[dim])/slope1);
+            if (slope2 > .00001f) farT=min(farT,(eye[dim]-lower[dim])/slope2);
+        }
+        if (farT < nearT - .004f) {
+            if (lane == 0) result[tile.y*((uint(clParams.resolution.x)+15u)>>4u)+tile.x] = float2(20.f,0.f);
+            return;
+        }
+        nearT = max(0.f,floor((nearT-.002f)*256.f)/256.f);
+        farT = ceil((farT+.002f)*256.f)/256.f;
+        float bin = max(1.f,ceil((farT-nearT)*8.f))/256.f;
+        float lo = nearT + float(lane)*bin;
         float hi = lo + bin;
         float3 center = clParams.eye.xyz + rd*(lo + bin*0.5f);
-        float3 radius = abs(rd)*(bin*0.5f) + pad.xyz + hi*pad.w;
+        float3 radius = abs(rd)*(bin*0.5f) + (pad.xyz-clParams.span.xyz/float3(320.f,224.f,320.f)) + hi*pad.w;
         float3 bins(80.f,56.f,80.f);
         float3 scale = bins / clParams.span.xyz;
         float3 m = (center-clParams.origin.xyz)*scale + bins*0.5f;
@@ -166,6 +203,25 @@ enum TraceEnvelope {
         float stop = simd_max(high != low ? hi : 0.f);
         if (lane == 0) result[tile.y * ((uint(clParams.resolution.x) + 15u) >> 4u) + tile.x] = float2(start,stop);
     }
+    kernel void envelopeSupport(device uint* table [[buffer(1)]],
+                                uint lane [[thread_position_in_grid]]) {
+        const uint end = 81u*57u*81u - 1u;
+        if (lane >= 6u) return;
+        uint total = table[end];
+        uint axis = lane % 3u;
+        uint units = axis == 1u ? 56u : 80u;
+        uint stride = axis == 0u ? 1u : axis == 1u ? 81u : 81u*57u;
+        uint lower = 0u, upper = units;
+        // Find the first inclusive prefix that sees any (lower bound)
+        // or all (upper bound) occupied bricks. Convert to box edges.
+        uint atLeast = lane < 3u ? 1u : total;
+        while (lower < upper) {
+            uint j = (lower + upper) >> 1u;
+            if (table[end - (units-j)*stride] < atLeast) lower = j+1u;
+            else upper = j;
+        }
+        table[end+1u+lane] = lane < 3u ? (lower == 0u ? 0u : lower-1u) : lower;
+    }
     """
 }
 
@@ -175,7 +231,7 @@ import Metal
 /// Owned by one renderer and its ordered command queue. Allocations,
 /// compilation and dispatch are optional; the original trace stays usable.
 final class EnvelopePrograms {
-    let x, y, z, tiles: MTLComputePipelineState
+    let x, y, z, support, tiles: MTLComputePipelineState
     let table: MTLBuffer
     private var results: MTLBuffer?
 
@@ -186,11 +242,12 @@ final class EnvelopePrograms {
         x = try pipe("envelopeX")
         y = try pipe("envelopeY")
         z = try pipe("envelopeZ")
+        support = try pipe("envelopeSupport")
         tiles = try pipe("envelopeTile")
         guard tiles.threadExecutionWidth == 32, tiles.maxTotalThreadsPerThreadgroup >= 32 else {
             throw CloudError("Tile culling requires 32-lane SIMD.")
         }
-        table = try required(lib.device.makeBuffer(length:81*57*81*4,options:.storageModePrivate),"field prefix")
+        table = try required(lib.device.makeBuffer(length:(81*57*81+6)*4,options:.storageModePrivate),"field prefix")
     }
 
     // One Resources instance per ordered queue. Reusing tracked private
@@ -209,6 +266,15 @@ final class EnvelopePrograms {
                                        threadsPerThreadgroup:MTLSize(width:8,height:8,depth:1))
                 c.endEncoding()
             }
+            // The extra six integers describe this field generation only.
+            // Compute them in order, after the prefix and before ray ranges.
+            let c = try required(command.makeComputeCommandEncoder(),"occupied field box")
+            c.label = "Envelope: one occupied box"
+            c.setComputePipelineState(support)
+            c.setBuffer(table,offset:0,index:1)
+            c.dispatchThreadgroups(MTLSize(width:1,height:1,depth:1),
+                                   threadsPerThreadgroup:MTLSize(width:8,height:1,depth:1))
+            c.endEncoding()
         }
         let size = args[Slot.resolution.rawValue]
         let w = (Int(size.x)+15)/16, h = (Int(size.y)+15)/16
@@ -236,7 +302,7 @@ final class EnvelopePrograms {
 /// avoid the second dependent 3D noise read; all other samples are untouched.
 enum SaturatedEnvelope {
     static let input = TraceEnvelope.input
-    static let output = "26da6c72da5cac3675a6737d106d4102bf3b87a33e8f820208a901b651c64c83"
+    static let output = "e37be5662d47d32cc8bdbb97a97d913d6b8492798fb918cc09a59e3c32609653"
 
     static func source(_ flight: String, digest: (Data) -> String) -> String? {
         guard var code = TraceEnvelope.source(flight,digest:digest) else { return nil }
@@ -247,7 +313,10 @@ enum SaturatedEnvelope {
             return true
         }
 
-        // The second trilinear lookup contributes [-.04656,.04944]
+        // The pinned texture's second term spans [-0.040106,0.042226].
+        // Trilinear filtering forms convex combinations. Allow >4 source
+        // quantization levels of slack, then another 0.0005 at the mask.
+        // Conservative limits for this texture are [-0.042,0.044]
         // before erosion. Return a sentinel only when the NEXT operation,
         // smoothstep, must saturate either way. Never reuse the rounded
         // prefix for uncertain samples. Keep fine/inspection code intact.
@@ -259,8 +328,8 @@ enum SaturatedEnvelope {
         if (!fine) {
             float prefix = \(code[a..<b]);
             float erosion = clParams.erosion.x;
-            if (d + erosion*(prefix + 0.0496f) < -0.0185f) return -0.5f;
-            if (d + erosion*(prefix - 0.0467f) >  0.1815f) return  0.5f;
+            if (d + erosion*(prefix + 0.044f) < -0.0185f) return -0.5f;
+            if (d + erosion*(prefix - 0.042f) >  0.1815f) return  0.5f;
           }
         """
         guard once(marker,clipped+"\n  "+marker) else { return nil }

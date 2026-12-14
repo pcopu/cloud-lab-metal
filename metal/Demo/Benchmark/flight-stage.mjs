@@ -1,5 +1,6 @@
 // Use production dispatch only. The adapter records which pipelines were
 // created and how many draws actually selected them, including warmup.
+import { reuse } from './share-stage.mjs';
 import { observeEngine } from './engine-stage.mjs';
 import { attachEnvelope } from './volume-stage.mjs';
 
@@ -36,7 +37,10 @@ export function flightTrial(read, engine, save, candidate) {
   const sources = candidate === 'pair' ? [read('Demo/Benchmark/PairTrace.swift')] :
     [read('CloudLabMetal/TraceEnvelope.swift')];
   if (candidate === 'near') sources.push(read('Demo/Benchmark/TraceEnvelope.swift'));
-  if (candidate === 'engine') sources.push(read('Demo/Benchmark/EngineSweep.swift'));
+  if (candidate === 'engine') {
+    const cells = reuse(read,once);
+    sources.push(read('Demo/Benchmark/EngineSweep.swift'),cells);
+  }
   save('Timing.swift',[code,...sources,aliases,read('Demo/Benchmark/FlightTrial.swift')].join('\n'));
   save('Web.js',['if (/*BATCH*/false) {',read('Demo/Benchmark/Batch.js'),
                  '} else {',read('Demo/Benchmark/Web.js'),'}'].join('\n'));

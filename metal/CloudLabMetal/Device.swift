@@ -29,7 +29,7 @@ final class Programs {
     private let library: MTLLibrary
     private var blueFirst: MTLRenderPipelineState?
 
-    init(_ device: MTLDevice) throws {
+    init(_ device: MTLDevice, noise: Data) throws {
         let source = try CloudResource.data("CloudLab.metal.txt")
         let options = MTLCompileOptions()
         // ANGLE's Metal backend uses fast intrinsics for programs without isnan/isinf.
@@ -65,7 +65,12 @@ final class Programs {
         light = try kernel("bakeLight")
         trace = try Self.render(lib,"traceFrame")
         flightTrace = Self.makeFlightTrace(source,device,options)
-        envelope = flightTrace == nil ? nil : Self.makeEnvelope(source,device,options)
+        // Noise extrema are part of the bounds proof. A custom or
+        // modified volume must use the unbounded flight instead.
+        let supported = noise.count == 3_538_944 &&
+            SHA256.hash(data:noise).map { String(format:"%02x",$0) }.joined() ==
+            "1f62e8a3113dd96e9e565e914339633fea536b6f9561971172fab699b1928daf"
+        envelope = !supported || flightTrace == nil ? nil : Self.makeEnvelope(source,device,options)
         points = try Self.render(lib,"pointFragment",points:true)
         lens = try Self.render(lib,"finishFrame")
         probe = try Self.render(lib,"sampleProfile")
@@ -159,12 +164,12 @@ final class Resources {
         self.device = device
         self.queue = try required(queue ?? device.makeCommandQueue(),"command queue")
         guard self.queue.device.registryID == device.registryID else { throw CloudError("Queue and device must match.") }
-        programs = try Programs(device)
+        let noise = try CloudResource.noise()
+        programs = try Programs(device,noise:noise)
         cells = try Self.volume(device, SIMD3(96,96,96), .rgba8Unorm, mips:false, label:"Noise")
         form = try Self.volume(device, Form.dimensions, .r8Unorm, mips:false, label:"Scaffold")
         field = try Self.volume(device, SIMD3(160,112,160), .rg8Unorm, mips:true, label:"Field")
         light = try Self.volume(device, SIMD3(96,72,96), .rgba8Unorm, mips:true, label:"Lighting")
-        let noise = try CloudResource.noise()
         let command = try makeCommand("Upload noise")
         try noise.withUnsafeBytes { try upload($0,channels:4,to:cells,on:command) }
         command.commit()

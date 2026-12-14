@@ -400,3 +400,24 @@ also matched. FPS is the reciprocal of mean hot wall time, not display rate.
 The joined arm reached 1.656× and 1.636× the matched browser throughput,
 with p95 of 13.91 and 13.90 ms. This is an isolated study, not a release test.
 Executable SHA-256: `4b8315e307cb1433bf4e0a9e479fde083378648346ff6e89abb4cf13243c2a5c`.
+
+## Instruction-order study at 56b7e2c
+
+No variant beat the matched saturated control at 015526e in both orders.
+All timed single-pixel witnesses matched, but full-image comparison
+found small channel differences in five of the six alternatives.
+
+| Arm | Forward FPS | Reverse FPS | Pixels changed out of 10,994,027 |
+|---|---:|---:|---:|
+| WebKit | 53.70 | 53.68 | Not compared |
+| Production control | 85.55 | 85.41 | Reference |
+| Early first detail | 84.81 | 85.14 | 910 |
+| Two-step packet | 81.19 | 81.09 | 5 |
+| Eager packet | 71.00 | 70.50 | 915 |
+| Pipelined | 82.19 | 81.67 | 327 |
+| Pipelined with early detail | 63.28 | 63.12 | 1,235 |
+| Unroll air column | 84.77 | 84.66 | 0 |
+
+The largest RGB difference was one code value. Alpha was unchanged.
+These are rejected experiments, not part of the library.
+Executable SHA-256: `2cbc02989e299622c11631563cfa33e43f16a003bd532986acef6e9b5e09d92b`.

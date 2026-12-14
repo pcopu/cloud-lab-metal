@@ -87,7 +87,7 @@ if (trial) {
   save('Web.js',read('Demo/Benchmark/Web.js'));
 }
 let assembly = read('Demo/Benchmark/assemble.sh');
-if(flags.includes('--bounds') || flags.includes('--flow')) {
+if(flags.includes('--engine') || flags.includes('--bounds') || flags.includes('--flow')) {
   const { sharedAssembly } = await import('./share-stage.mjs');
   assembly = sharedAssembly(assembly);
 }

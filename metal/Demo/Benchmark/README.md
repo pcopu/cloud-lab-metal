@@ -264,11 +264,27 @@ pixel differences; a missing pipeline or unexpected dispatch is a failed
 run, not a speed score. The live flight harness measures the actual current
 demo separately and records how often it chose the envelope pipeline.
 
-The current engine uses both the tile envelope and the conservative
-boundary shortcut below. To inspect results from the earlier bounds-only
-engine at `4436a01`, use `--bounded` instead of `--engine` in the flight
-**reader**, and append `--bounded` to the sweep reader. The readers check
-the corresponding shader identity; this is not a staging flag.
+The current engine combines the occupied-box stage with the saturated
+noise bound. It computes a conservative first/last interval for each
+16×16 tile, but retains the original steps inside that interval and
+the exact recurrence through the near empty span. Six additional integers
+store the field's occupied extents. They are recomputed only when the
+field has changed or a fallback invalidated them. Per-band checks allow
+half a texel of trilinear support, plus the existing independent margin.
+
+The noise shortcut is limited to the exact original noise digest. For
+the pinned data the second affine term lies within [−0.042, +0.044]
+including numerical slack. If this entire interval would clip to zero
+or one, the next texture read is unnecessary. The original calculation
+runs in all uncertain cases. Nonstandard textures use the ordinary
+unbounded flight. Pass `--share-noise` as the third assembly argument to
+reuse a local sibling fixture in place as described below.
+
+To inspect earlier recordings use `--bounded` for the original tile
+bounds at `4436a01`, or `--saturated` for the first dependent-read
+shortcut at `015526e`. These replace `--engine` in the flight **reader**
+and are appended to the sweep reader. The readers require the corresponding
+shader identity; they are not staging flags.
 
 ## Isolated ray-march study
 
