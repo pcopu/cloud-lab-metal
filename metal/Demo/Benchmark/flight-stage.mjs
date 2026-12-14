@@ -3,14 +3,14 @@
 import { attachEnvelope } from './volume-stage.mjs';
 
 export function flightTrial(read, engine, save, candidate) {
-  const name = {pair:'PairTrace',envelope:'TraceEnvelope'}[candidate];
+  const name = {pair:'PairTrace',envelope:'TraceEnvelope',near:'TraceEnvelope'}[candidate];
   if (!name) throw Error('Unknown candidate');
   let code = engine + '\n' + read('Demo/Benchmark/Probe.swift');
   const once = (a,b)=>{
     if(code.split(a).length!==2) throw Error('Flight source changed: '+a);
     code=code.replace(a,()=>b);
   };
-  if (candidate === "envelope") attachEnvelope(once);
+  if (name === "TraceEnvelope") attachEnvelope(once);
   once('let code = FlightTrace.source(source,digest:digest)',
        'let code = FlightTrial.specialize(source,digest:digest)');
   once('if let flightTrace, FlightTrace.matches(args) { return flightTrace }',

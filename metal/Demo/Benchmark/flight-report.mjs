@@ -7,11 +7,13 @@ import { join } from 'node:path';
 const root=process.argv[2];
 assert(root,'Supply a flight trial directory');
 const read=file=>JSON.parse(readFileSync(join(root,file+'.json')));
-const candidate=process.argv[3]==='--envelope'?'envelope':'pair';
-assert(process.argv.length===3 || (process.argv.length===4 && candidate==='envelope'));
+const candidates=new Map([['--envelope','envelope'],['--near','near']]);
+const candidate=process.argv.length===3?'pair':candidates.get(process.argv[3]);
+assert(candidate && process.argv.length<=4,'Expected optional --envelope or --near');
 const plan='d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b';
 const sources={
   auto:'e20b04019dfdeea8ef35ecf86679c049da5c9bc3c59077be47df567bc40b17b5',
+  near:'b0cf2181b0e185efab90926572ae677472ea6909869d6a91b7d8b76bbd712213',
   envelope:'0087b265de2e212920f333d288237f9fb70956d6a7796d344d4926264291980e',
   pair:'5933d5137238ab2951c8f6607324146599870ca0fe6834c4d551b7540fed68ff'
 };

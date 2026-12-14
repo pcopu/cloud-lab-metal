@@ -225,3 +225,13 @@ ends the experiment rather than silently measuring a fallback. Include
 the prepass cost in the timing, and inspect the cold seed rebuild as well
 as the steady flight. A smaller count of texture reads is **not** a
 frame-time result.
+
+A second experiment uses `--near` as the stage and report flag, and
+`near` as the candidate name instead of `envelope`. This advances the
+unchanged sequence of step sizes just once per tile, from zero up to the
+first step which might sample the first occupied bin. It retains the
+whole straddling step because jitter varies by pixel. Even the minimum
+step (0.0341) covers the box in fewer than 530 iterations, below the
+unchanged 1024-step ceiling. This removes a branch from every pixel's
+ray loop. Keep checking full images: moving the recurrence across shader
+stages could affect compiler rounding.

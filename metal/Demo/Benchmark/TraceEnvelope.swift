@@ -5,7 +5,10 @@ import Foundation
 enum TraceEnvelope {
     static let input = "e20b04019dfdeea8ef35ecf86679c049da5c9bc3c59077be47df567bc40b17b5"
 
-    static let output = "0087b265de2e212920f333d288237f9fb70956d6a7796d344d4926264291980e"
+    private static let advance = alternativeName == "near"
+    static let output = advance
+        ? "b0cf2181b0e185efab90926572ae677472ea6909869d6a91b7d8b76bbd712213"
+        : "0087b265de2e212920f333d288237f9fb70956d6a7796d344d4926264291980e"
 
     static func source(_ flight: String, digest: (Data) -> String) -> String? {
         guard let result = source(flight,digest:digest(Data(flight.utf8))),
@@ -76,22 +79,55 @@ enum TraceEnvelope {
                    from:frame,until:output.endIndex),
               once("fragment float4 traceFrame(", "fragment float4 traceFrame(" + addArg,
                    from:frame,until:output.endIndex),
-              once("    float3 p=traceFrame_advect(", """
+              advance || once("    float3 p=traceFrame_advect(", """
                       if (t+jitter*ds < envelope.x) { t+=ds; continue; }
                       float3 p=traceFrame_advect(
                   """,from:integrator,until:exit),
               once("  float t=bounds.x;", """
                     bounds.y = min(bounds.y, envelope.y);
-                    float t=bounds.x;
+                    float t=\(advance ? "envelope.x" : "bounds.x");
                   """,from:integrator,until:exit),
               once("inline float3 traceFrame_integrate(", "inline float3 traceFrame_integrate(float2 envelope, ",
                    from:integrator,until:exit) else { return nil }
-        return output + "\n" + kernels.replacingOccurrences(of:"/*CAMERA*/",with:String(flight[camera..<jitter]))
+        var tile = kernels.replacingOccurrences(of:"/*CAMERA*/",with:String(flight[camera..<jitter]))
+        if advance {
+            // The camera is inside the box: every ray starts at zero.
+            // Reuse both step expressions verbatim in the tile prepass.
+            guard let size = flight.range(of:"float stepSize=",range:integrator..<exit)?.lowerBound,
+                  let sizeEnd = flight.range(of:";",range:size..<exit)?.upperBound,
+                  let delta = flight.range(of:"float ds=stepSize*",range:sizeEnd..<exit)?.lowerBound,
+                  let deltaEnd = flight.range(of:";",range:delta..<exit)?.upperBound else { return nil }
+            tile = tile.replacingOccurrences(of:store,with:advanceStore)
+                       .replacingOccurrences(of:"/*SIZE*/",with:String(flight[size..<sizeEnd]))
+                       .replacingOccurrences(of:"/*DELTA*/",with:String(flight[delta..<deltaEnd]))
+        }
+        return output + "\n" + tile
     }
 
     // 80x56x80 binary 2-voxel bricks in a padded 3D summed-volume table.
     // Integer prefix counts fit comfortably in uint. Each pass has one
     // writer per line; the three encoders run in order on the frame queue.
+    private static let store = """
+        if (lane == 0) result[tile.y * ((uint(clParams.resolution.x) + 15u) >> 4u) + tile.x] = float2(start,stop);
+    """
+    private static let advanceStore = """
+        if (lane == 0) {
+            // Every eligible eye starts inside, so all rays start at zero.
+            // Advance once per tile using the original step expressions.
+            // Retain the entire interval straddling start for pixel jitter.
+            float t = 0.f;
+            if (start > 0.f && stop > 0.f) {
+                /*SIZE*/
+                for (int i = 0; i < 1024; ++i) {
+                    /*DELTA*/
+                    if (t+ds >= start) break;
+                    t+=ds;
+                }
+            }
+            result[tile.y * ((uint(clParams.resolution.x) + 15u) >> 4u) + tile.x] = float2(t,stop);
+        }
+    """
+
     private static let kernels = """
     kernel void envelopeX(texture3d<float,access::read> sourceField [[texture(2)]],
                           device uint *table [[buffer(1)]], uint2 yz [[thread_position_in_grid]]) {
@@ -164,7 +200,7 @@ enum TraceEnvelope {
         uint low = envelopeArea(table+a.z*4617u,a.xy,b.xy);
         float start = simd_min(high != low ? lo : 20.f);
         float stop = simd_max(high != low ? hi : 0.f);
-        if (lane == 0) result[tile.y * ((uint(clParams.resolution.x) + 15u) >> 4u) + tile.x] = float2(start,stop);
+    \(store)
     }
     """
 }
