@@ -1010,3 +1010,51 @@ node metal/Demo/Benchmark/front-report.mjs .parity/mirror-verify --decks --timin
 Here `active` is just the newly enabled layer draws (48 scored per run).
 `all` still covers 192 draws, including the six other families. A change
 in eligible samples or in this Metal-only test is not a WebGL speedup.
+
+## Moving families versus WebKit (separate from Sun gate)
+
+The **same 224-pose program** can compare the production Metal path with
+the original WebGL 2 renderer. This is a second workload, not a substitute
+for the fixed 124-pose Sun gate. The renderer itself doesn't use WebKit.
+
+First run both [Metal image audits](#extended-moving-coverage-image-audit-then-metal-timing)
+in a fresh `.parity/front-verify` as above. They must match on all 352
+final images and histories before timing. Use that directory for this
+sequence only, not the separate Metal-only comparison. Build the WebKit
+control on the same Mac from that checkout. It needs the pinned Git
+history through `715c313`, the locked parser and the prepared inputs.
+The build recreates a private offline page from the local reference.
+Don't distribute the prepared directories.
+
+```sh
+set -eu
+node metal/Demo/Benchmark/front-local.mjs .parity/web-verify --web
+(
+  cd .parity/web-verify
+  bash build-local.sh
+)
+(
+  set -C
+  cd .parity/front-verify
+  (cd ../web-verify && ./Timing web) > 1-web.json
+  ./Timing timing front > 2-front.json
+  ./Timing timing front > 3-front.json
+  (cd ../web-verify && ./Timing web) > 4-web.json
+)
+node metal/Demo/Benchmark/front-report.mjs .parity/front-verify --web
+```
+
+Keep the two executables in their own folders and use only `web` in
+the control folder. Run serially, without another active GPU workload.
+Both paths draw the same scene, seed, camera, time and pixel dimensions,
+then synchronously read one pixel after **each** draw. The report checks
+both the full input plan and the packed Float32 contract. It requires
+repeatable RGB probes within each API and reports cross-API differences.
+Those probes do not establish WebKit image parity. A renderer name is
+not a device identifier: keep both arms on one physical machine.
+
+Each family's initial draw and three settling draws are excluded. The
+report separates setup, first-draw times, Home and Guide, and the 192
+scored poses. Each speed ratio divides Metal throughput by WebKit
+throughput in that order. GPU times not supplied by WebKit stay null.
+No frame-submission or display rate is inferred.

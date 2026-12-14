@@ -1,13 +1,14 @@
-// Prepare this Metal-only study from a local checkout, not an old oracle.
+// Prepare either the Metal study or its separate WebKit control from a local checkout.
 // Never include the resulting folder in a source archive or test handoff.
 import { strict as assert } from 'node:assert';
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { checkout, digest } from '../../tools/pin.mjs';
+import { checkout, digest, pinned } from '../../tools/pin.mjs';
 
 const target = process.argv[2];
 const mirrored = process.argv.length === 4 && process.argv[3] === '--decks';
-assert((process.argv.length === 3 || mirrored) && /^\.parity\/[a-zA-Z0-9_-]{1,64}$/.test(target),
+const browser = process.argv.length === 4 && process.argv[3] === '--web';
+assert((process.argv.length === 3 || mirrored || browser) && /^\.parity\/[a-zA-Z0-9_-]{1,64}$/.test(target),
   'Specify a new private output, e.g. .parity/front-local');
 const root = realpathSync(checkout);
 assert.equal(realpathSync('.'),root,'Run from the checkout root');
@@ -29,7 +30,8 @@ function checked(file) {
 }
 
 // Concatenate exactly the checked definitions used by the offline harness.
-// The render code is unchanged: no imported Swift package or browser needed.
+// The Metal stage remains free of any browser dependency. The explicit
+// WebKit control reconstructs the pinned, offline page at build time.
 const names = ['CloudLabMetal/Generated/Catalog.swift',
   'CloudLabMetal/Generated/Recipes.swift','CloudLabMetal/Generated/ShaderABI.swift',
   'Flight/Generated/Paths.swift'];
@@ -42,6 +44,11 @@ const files = [
   ['Resources/CloudLab.metal.txt',checked(resources+'CloudLab.metal.txt'),
     '3ceead6c2bfff3d0acb057b106c7824891f3a8a50d3ff85cf50d3c1b1c6f8361']
 ];
+if (browser) {
+  const { offlinePage } = await import('../../tools/offline-page.mjs');
+  files.push(['reference.html',offlinePage(pinned()),
+    'c0e905286eca7996e53a77031d76ae529fa31f508c2747a419257c18d24d91b1']);
+}
 for (const [name,bytes,pin] of files) {
   assert.equal(digest(bytes),pin,'Unexpected local resource: '+name);
 }
@@ -49,12 +56,16 @@ for (const [name,bytes,pin] of files) {
 // The source-only and local builds must agree on the complete original
 // study input. Only after that check may we add the local private resources.
 mkdirSync(dir,{mode:0o700});
-await import('./front-stage.mjs');
+if (browser) await import('./family-stage.mjs');
+else await import('./front-stage.mjs');
 assert.equal(digest(readFileSync(join(dir,'SHA256SUMS'))),
+  browser ? '06f240d25ddbec6c6aca0336a43d4d071927d56d89d3e0330f5dbb182cbaa83c' :
   mirrored ? '8f46322f1c5efc1bfc18fffe4d4f386c9d3c2289a40ef6b8c3c10cf508276b2e'
            : 'd8cda3d91be5814451a2e3c2bc2f60968eb6dd94317a0b7f4057c457de26c810');
 const assembly = readFileSync(join(dir,'assemble.sh'),'utf8');
-assert.equal(digest(assembly),'d25e57b4167825d89a141a5e53860e1db7cd1571bac2d503d5d0c404a93b151e');
+assert.equal(digest(assembly),browser
+  ? '6222dc2e9596c976bb73972b70fcd9661be13d03224bd101e69abaad24f6ccdf'
+  : 'd25e57b4167825d89a141a5e53860e1db7cd1571bac2d503d5d0c404a93b151e');
 const compiler = assembly.indexOf('xcrun --sdk macosx swiftc');
 assert(compiler > 0);
 const script = [

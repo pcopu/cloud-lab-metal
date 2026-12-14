@@ -7,9 +7,11 @@ import { digest } from '../../tools/pin.mjs';
 
 const dir = process.argv[2] ?? '.parity/front-verify';
 const flags = process.argv.slice(3);
-assert(flags.every(flag => ['--decks','--timing'].includes(flag)));
+assert(flags.every(flag => ['--decks','--timing','--web'].includes(flag)));
 assert.equal(new Set(flags).size,flags.length);
 const mirrored = flags.includes('--decks');
+const browser = flags.includes('--web');
+assert(!browser || flags.length===1,'--web compares only the audited production arm, not experiments');
 const prior = mirrored ? 'front' : 'base';
 const candidate = mirrored ? 'decks' : 'front';
 const schedules = {
@@ -22,14 +24,24 @@ const program = {
   base:'3ceead6c2bfff3d0acb057b106c7824891f3a8a50d3ff85cf50d3c1b1c6f8361',
   front:'247c4e2ace78df7c01c7c8c0222eb732903c3a4e84471263cb9a074b1dfd60fc'
 };
-let device;
+let device,webRenderer;
 function read(name,mode,count) {
   const o = JSON.parse(readFileSync(join(dir,name+'.json')));
-  device ??= o.device;
-  assert.equal(typeof device,'string');
-  assert.equal(o.device,device);
-  assert.equal(o.mode,mode);
-  assert.equal(o.program,program[mode]);
+  if(mode==='web'){
+    webRenderer ??= o.device;
+    assert(typeof webRenderer==='string' && webRenderer.length>0);
+    assert.equal(o.device,webRenderer);
+    assert.equal(o.backend,'WebGL2/WebKit');
+    assert.equal(o.variant,'web');
+    assert.equal(o.width,1283); assert.equal(o.height,779);
+    assert.equal(o.warmup,4); assert.equal(o.measured,192);
+  } else {
+    device ??= o.device;
+    assert.equal(typeof device,'string');
+    assert.equal(o.device,device);
+    assert.equal(o.mode,mode);
+    assert.equal(o.program,program[mode]);
+  }
   assert.equal(o.plan,'41f6b12b5733310febcf91ee4f53b8883bcab391356a2d8dae33594e90b9f57a');
   assert.equal(o.contract,'3d0dd634f1b8d21900688621f4dfa921e90230d0a4f99c319704ca02dd5d4f1f');
   assert.equal(o.records.length,count);
@@ -71,26 +83,34 @@ const outcome = {
 if(changes.length){
   console.log(JSON.stringify(outcome,null,2));
   process.exitCode=2;
-} else if(flags.includes('--timing')) {
+} else if(browser || flags.includes('--timing')) {
   const mean=series=>series.reduce((a,b)=>a+b,0)/series.length;
   function stats(records) {
     const t=records.map(r=>r.wall).sort((a,b)=>a-b);
     const p=q=>t[Math.ceil(t.length*q)-1];
-    return {count:t.length,fps:1000/mean(t),gpu:mean(records.map(r=>r.gpu)),
+    const gpu=records.every(r=>r.gpu!==null) ? mean(records.map(r=>r.gpu)) : null;
+    return {count:t.length,fps:1000/mean(t),gpu,
       p50:p(.5),p95:p(.95),p99:p(.99),over33:t.filter(v=>v>1000/30).length};
   }
-  let witness;
-  outcome.runs=[prior,candidate,candidate,prior].map((mode,i)=>{
+  // Require exact repeatability within each API. The browser and Metal
+  // may round differently: report their RGB probes separately, not as
+  // evidence for the complete image checks above.
+  const witness={};
+  const control=browser?'web':prior;
+  outcome.runs=[control,candidate,candidate,control].map((mode,i)=>{
     const {ready,records} = read((i+1)+'-'+mode,mode,224);
     assert(Number.isFinite(ready)&&ready>0);
     for(const r of records){
-      for(const key of ['wall','gpu','submit'])assert(Number.isFinite(r[key])&&r[key]>0);
-      assert.equal(r.rgb.length,3);
+      assert(Number.isFinite(r.wall) && r.wall>0);
+      assert(Number.isFinite(r.submit) && (mode==='web' ? r.submit>=0 : r.submit>0) && r.submit<=r.wall);
+      assert((mode==='web' && r.gpu===null) || (Number.isFinite(r.gpu) && r.gpu>0));
+      assert(Array.isArray(r.rgb) && r.rgb.length===3);
       for(const b of r.rgb)assert(Number.isInteger(b)&&b>=0&&b<=255);
     }
     const samples=records.map(r=>r.rgb);
-    witness??=samples;
-    assert.deepEqual(samples,witness);
+    const api=mode==='web'?'web':'metal';
+    witness[api]??=samples;
+    assert.deepEqual(samples,witness[api]);
     const groups=Array.from({length:8},(_,k)=>records.slice(28*k+4,28*k+28));
     const all=groups.flat(), active=records.filter((_,j)=>j%28>=4&&fresh(j));
     return {mode,ready,first:records.filter((_,j)=>j%28===0).map(r=>r.wall),all:stats(all),
@@ -98,6 +118,23 @@ if(changes.length){
       homes:stats(groups.flatMap(g=>g.slice(0,12))),
       guides:stats(groups.flatMap(g=>g.slice(12)))};
   });
+  if(browser){
+    const deltas=witness.web.map((a,i)=>a.map((c,j)=>Math.abs(c-witness.metal[i][j])));
+    const rgb=[0,1,2].map(i=>deltas.map(d=>d[i]));
+    outcome.comparison={
+      workload:'eight-family serial/192, not the Sun flight or display FPS',
+      webRenderer, probeCount:deltas.length,
+      differentProbes:deltas.filter(row=>row.some(Boolean)).length,
+      maxChannelDelta:rgb.map(v=>Math.max(...v)),
+      sumChannelDelta:rgb.map(v=>v.reduce((a,b)=>a+b,0)),
+      orders:[[0,1],[3,2]].map(([web,metal])=>{
+        const a=outcome.runs[web], b=outcome.runs[metal];
+        return {web:web+1,metal:metal+1,
+          throughputRatio:b.all.fps/a.all.fps,
+          byKind:b.byKind.map((r,i)=>r.fps/a.byKind[i].fps)};
+      })
+    };
+  }
   console.log(JSON.stringify(outcome,null,2));
 } else {
   assert(process.argv.length >= 3);
