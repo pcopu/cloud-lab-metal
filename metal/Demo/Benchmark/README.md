@@ -1266,3 +1266,41 @@ histories, probes, lobe records, and draw-state records. A forced empty
 grid changed both image planes. These checks validate the bounds model,
 not Apple compiler behavior. Require the separate native hash comparison
 above before considering any change in production.
+
+## CPU seed edits (experimental)
+
+Changing the seed or cloud family has a separate CPU cost. The optional
+study builds the production serial generator and a disjoint-plane candidate
+in one optimized executable. The latter records stamps in RNG order, caches
+their squared X/Y coordinates, then assigns each Z plane to exactly one
+synchronous dispatch iteration. It keeps the order of **every** lobe and
+reuses the production row loop, including rounding after each contribution.
+The renderer and app do not select this path.
+
+After `node metal/tools/prepare.mjs`, use a fresh ignored directory:
+
+```sh
+node metal/Demo/Benchmark/seed-stage.mjs .parity/seeds
+(
+  cd .parity/seeds
+  bash build.sh ../../metal/CloudLabMetal/Generated "$PWD/cache"
+  ./SeedProbe > forward.json
+  ./SeedProbe --reverse > reverse.json
+)
+node metal/Demo/Benchmark/seed-report.mjs .parity/seeds/{forward,reverse}.json
+```
+
+The build also accepts the local pinned oracle above as the first argument
+instead of `Generated`. Keep all assembled files local. The default 80 draws
+cover eight families and ten seeds, including 0 and UInt32.max. Add
+`--sweep` to both runs for 256 seeds (2,048 pairs). A run emits results only
+after comparing every voxel, Float32 lobe bit pattern and Float64 offset.
+The two input orders swap the first implementation in every pair. The report
+counts the comparison bytes once per pair and includes dispatch startup.
+This is wall time for CPU generation alone, **not** GPU bake time, UI
+latency, FPS or a WebGL comparison.
+
+A nine-CPU Linux run of the extended sweep matched 2,064,743,168 bytes
+in **each** order. Serial medians were 6.14 and 6.16 ms, compared to
+1.36 and 1.33 ms striped. Corresponding p95s were 11.49/10.82 and
+2.75/3.06 ms. This does not establish performance on Apple Silicon.
