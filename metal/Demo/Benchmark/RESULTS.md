@@ -516,3 +516,29 @@ in both orders. Its p95 was 13.87/13.76 ms vs 14.10/13.84 ms in
 production. That does not imply all shots will benefit, or that gains
 will add to those from the phase study.
 Executable SHA-256: `cafabec5de3e4a2ffc2ddc089603e2921fd203e2c4bad4ed3d7ecf61d14736db`.
+
+## Combined phase and occupancy screen at d775345
+
+Reported against the same pinned 0e5c922 control, in both orders.
+Every sampled witness matched; all differences were RGB-only, at most
+two code values. The fastest byte-exact screen and the fastest screen
+overall were different paths.
+
+| Path | Forward FPS | Reverse FPS | Changed final pixels / 10,994,027 |
+|---|---:|---:|---:|
+| WebKit | 54.03 | 54.11 | — |
+| Production | 88.80 | 88.09 | — |
+| Prefix | 89.55 | 90.06 | 0 |
+| Fused | 92.20 | 92.21 | 5,158 |
+| Bits | 88.16 | 87.78 | 0 |
+| Trim | 89.62 | 90.15 | 0 |
+| Entry | 90.99 | 91.50 | 0 |
+| Near | 90.60 | 90.60 | 0 |
+| Tail | 90.00 | 91.07 | 4,057 |
+| Tight | 93.21 | 93.52 | 4,632 |
+| Both | 92.46 | 91.15 | 5,158 |
+
+Entry p95 was 13.77/13.69 ms. Tight p95 was 13.44/13.50 ms and its
+raw ratios were 1.725×/1.728×. These are serial screen measurements,
+not display cadence or evidence of full-history parity.
+Executable SHA-256: `00eaf94f6ad9ade57a29e997286625531cec7d13dc821a56ab29742bd188b975`.

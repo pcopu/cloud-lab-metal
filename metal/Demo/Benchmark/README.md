@@ -563,3 +563,25 @@ advances the same per-ray step counter. The two-sample mask is checked
 against the shader's absolute index, never reset at an interval or
 phase boundary. The report checks both prepass dispatch count and
 the exact host endpoints, independent of the shader hash.
+
+## Independent candidate check (not timed)
+
+Use `--audit` to replay an individual Boost arm through the same 193
+scheduled draws as the engine regression *before* adopting any library
+change. This is a separate build from the timing screen; it accepts only
+`regress <arm>`. For example, stage the source with
+`node metal/Demo/Benchmark/stage.mjs .parity/audit --audit`, assemble
+using the same pinned local fixture, and run from the audit directory:
+
+```sh
+./Timing regress entry > regress-entry.json
+node ../../metal/Demo/Benchmark/sweep-report.mjs regress-entry.json --study entry
+```
+
+Replace both occurrences of `entry` with the requested arm. The first
+renderer has no envelope pipeline. The second gets the exact independently
+hashed study shader. A change to the independent eligibility, state,
+resolution, dispatch, cache or draw-order fingerprint fails. Both final
+and history surfaces are read in full, including all fallback draws.
+The strict comparison still exits with code 2 on *any* difference.
+Do not average the results or promote a candidate solely from FPS.

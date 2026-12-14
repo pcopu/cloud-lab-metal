@@ -4,6 +4,8 @@ import { reuse } from './share-stage.mjs';
 import { tiles,grid,occupied,atlas,signal } from './tile-stage.mjs';
 
 export function screen(read, engine, save, mode) {
+  const audit=mode==='--audit';
+  if(audit) mode='--boost';
   let code=engine+'\n'+read('CloudLabMetal/TraceEnvelope.swift')+'\n'+
     read('Demo/Benchmark/Probe.swift')+'\n'+read('Demo/Benchmark/MarchStudy.swift');
   function once(from,to) {
@@ -107,6 +109,30 @@ export function screen(read, engine, save, mode) {
     code+='\n'+cells;
     for(const f of ['LocalRayMask','SignalStudy','PhaseStudy','BoostStudy'])
       code+='\n'+read('Demo/Benchmark/'+f+'.swift');
+  }
+  if(audit) {
+    // Candidate isolation, not a speed run. The control gets only the
+    // original single-step shader. Compare every active and fallback draw.
+    code+='\n'+read('Demo/Benchmark/EngineSweep.swift');
+    once('let code = FlightTrace.source(source,digest:digest),',
+         'let code = FlightTrace.source(source,digest:digest),\n              Probe.digest(Data(code.utf8)) == TraceEnvelope.input,');
+    once('envelope = !supported || flightTrace == nil ? nil : Self.makeEnvelope(source,device,options)',[
+      'let enable = Probe.specializing',
+      '        envelope = supported && enable && flightTrace != nil ? Self.makeEnvelope(source,device,options) : nil',
+      '        guard flightTrace != nil, enable == (envelope != nil) else { Probe.fail("Missing comparison pipeline.") }',
+      '        if !enable { ScreenLog.pipelines.append(TraceEnvelope.input) }'
+    ].join('\n'));
+    once('guard accelerated else { Probe.fail("Unexpected fallback during study.") }\n        ScreenLog.draws += 1',
+         'if accelerated { ScreenLog.draws += 1 }');
+    once('guard CommandLine.arguments.count >= 2, CommandLine.arguments.count == (Probe.variant == "pixels" ? 3 : 2) else { Probe.fail("Choose web, a study mode or pixels <mode>.") }',
+         'guard CommandLine.arguments.count == 3, Probe.variant == "regress", BoostStudy.stamps[CommandLine.arguments[2]] != nil else { Probe.fail("Choose regress <study>.") }');
+    once('        if Probe.variant == "pixels" {\n            guard CommandLine.arguments.count == 3',
+         '        if Probe.variant == "regress" {\n            guard CommandLine.arguments.count == 3');
+    once('case "pixels": try Probe.compare(device)','case "regress": try EngineSweep.run(device)');
+    once('"pipelines":FlightTrial.pipelines,"records":rows]',[
+      '"pipelines":ScreenLog.pipelines,"records":rows,"arm":ScreenLog.mode,',
+      '            "masks":ScreenLog.maskDispatches,"endpoints":ScreenLog.endpointDigest,"selected":ScreenLog.draws]'
+    ].join('\n'));
   }
   save('Timing.swift',code);
   save('Web.js',read('Demo/Benchmark/Web.js'));

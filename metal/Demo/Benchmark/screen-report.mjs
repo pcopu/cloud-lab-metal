@@ -82,18 +82,7 @@ const signal = {
   single:'607e6bb54ebcff511f78dea8d5881696baa1183d9adc3075c23298b4c5fd833e',
   singletrim:'0a1a0337f9a195256fa4d9dc2d0486d2d75c8da2967b6e053ea700fd327151c3'
 };
-const boost = {
-  base:atlas.base,
-  prefix:'c05617c1bee33acba7c250e0c0472652397dfbc4d73662384333f53e10408f0b',
-  fused:'45cc000403b232db7ab66509a6278978590232a77045884534cfd5b4133a89d1',
-  bits:'bdfb260b8f02e7756d1ecba6d8848475e14306eb581890602d65e3c5a68019db',
-  trim:'0a1a0337f9a195256fa4d9dc2d0486d2d75c8da2967b6e053ea700fd327151c3',
-  entry:'9da3507e1505ad297100cdf4f280deaa20a15c296c8b2f9db7f6e70825e2c89c',
-  near:'9832db53795000d7afb42a9ee43ffaa7d640ddf175c9a4782fa7479b3656b5bd',
-  tail:'32da90ae190db46e0ce806bca8813f745d4c25215875b63907e0499f28f8df52',
-  tight:'5f91159981f4e64a3c919b845c46d3455ce4d246ce77b227c04da92a0bbc35da',
-  both:'9b24f67ca94494a24c81b72b0663b709231b64562754ce247f4c6d26c12cc233'
-};
+import { boost } from './boost-stamps.mjs';
 const root=process.argv[2];
 assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase','--signal','--boost'].includes(process.argv[3]));
 const stamps=({'--boost':boost,'--signal':signal,'--phase':phase,'--atlas':atlas,'--flow':flow,'--bounds':bounds,'--grid':grids,'--fusion':combined,'--tiles':second})[process.argv[3]]??first;
