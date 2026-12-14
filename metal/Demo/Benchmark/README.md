@@ -543,3 +543,23 @@ any unexamined tail are conservatively retained. Both trim variants use
 the same shader, so the report additionally requires an exact digest
 of the host-supplied table, as well as one prepass for every candidate
 draw and none for the controls.
+
+## Phase and occupancy combination study
+
+Use `--boost` for staging and reporting, on the same fixed serial
+flight, with the same two-order controls. Optional read-only
+`--share-noise` is unchanged.
+
+```text
+image checks: prefix fused bits trim entry near tail tight both
+timing order: web base prefix fused bits trim entry near tail tight both both tight tail near entry trim bits fused prefix base web
+```
+
+The first four study paths are unchanged controls from `--phase` and
+`--signal`. **Entry** combines Trim with Prefix and **near** combines
+Bits with Prefix. **Tail** combines Bits with Hot. **Tight** combines
+Trim with Fused and **both** combines Bits with Fused. Every branch
+advances the same per-ray step counter. The two-sample mask is checked
+against the shader's absolute index, never reset at an interval or
+phase boundary. The report checks both prepass dispatch count and
+the exact host endpoints, independent of the shader hash.

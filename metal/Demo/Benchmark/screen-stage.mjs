@@ -10,7 +10,7 @@ export function screen(read, engine, save, mode) {
     if(code.split(from).length!==2) throw Error('Study source changed: '+from);
     code=code.replace(from,()=>to);
   }
-  const baseline = ['--atlas','--phase','--signal'].includes(mode) ? 'SaturatedEnvelope' : 'TraceEnvelope';
+  const baseline = ['--atlas','--phase','--signal','--boost'].includes(mode) ? 'SaturatedEnvelope' : 'TraceEnvelope';
   once('let code = '+baseline+'.source(flight,digest:digest),',
        'let envelope = '+baseline+'.source(flight,digest:digest),\n              let code = ScreenLog.compileInput(envelope),');
   once('        usedEnvelope = accelerated',[
@@ -93,6 +93,20 @@ export function screen(read, engine, save, mode) {
     const cells = reuse(read,once);
     code+='\n'+read('Demo/Benchmark/LocalRayMask.swift');
     code+='\n'+cells+'\n'+read('Demo/Benchmark/SignalStudy.swift');
+  }
+  if(mode === '--boost') {
+    code = code.replaceAll('MarchStudy.stamps','BoostStudy.stamps')
+      .replaceAll('MarchStudy.adjusted','BoostStudy.adjusted');
+    once('guard Probe.digest(Data(s.utf8)) == TraceEnvelope.output,',
+         'guard Probe.digest(Data(s.utf8)) == SaturatedEnvelope.output,');
+    signal(once);
+    once('ScreenLog.mode == "base" ? nil : try LocalRayMask(lib)',
+         'BoostStudy.mask(ScreenLog.mode) ? try LocalRayMask(lib) : nil');
+    once('SignalStudy.trimmed(ScreenLog.mode)','BoostStudy.trimmed(ScreenLog.mode)');
+    const cells = reuse(read,once);
+    code+='\n'+cells;
+    for(const f of ['LocalRayMask','SignalStudy','PhaseStudy','BoostStudy'])
+      code+='\n'+read('Demo/Benchmark/'+f+'.swift');
   }
   save('Timing.swift',code);
   save('Web.js',read('Demo/Benchmark/Web.js'));

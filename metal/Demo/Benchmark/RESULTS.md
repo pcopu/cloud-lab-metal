@@ -492,3 +492,27 @@ contracts its expressions. No changed alpha or timed RGB witnesses.
 Fused p95 was 13.52/13.49 ms; production p95 was 13.95/13.91.
 This is a promising candidate, **not** an engine parity or display run.
 Executable SHA-256: `5d3d46063aa5f64dd0c680d41a4fd092b9fc1ae6f1fb92ed3f55bc8ce441ccd7`.
+
+## Time-local mask screen at 343e3d8
+
+Each of the five guarded paths, including the stricter angle and
+direction margins, matched all 10,994,027 native comparison pixels.
+Every timed witness was also identical. Each non-control run executed
+124 extra prepass dispatches, one per submitted frame. The controls
+executed none. No passes or rebuild costs are excluded from scored frames.
+
+| Path | Forward FPS | Reverse FPS |
+|---|---:|---:|
+| WebKit | 53.60 | 53.76 |
+| Production | 87.69 | 88.77 |
+| Bits | 88.36 | 89.22 |
+| Merge | 88.50 | 88.79 |
+| Trim | 90.05 | 90.22 |
+| Single | 88.66 | 88.59 |
+| Singletrim | 89.28 | 88.23 |
+
+Trim preserved the fragment byte-for-byte and gave the highest rates
+in both orders. Its p95 was 13.87/13.76 ms vs 14.10/13.84 ms in
+production. That does not imply all shots will benefit, or that gains
+will add to those from the phase study.
+Executable SHA-256: `cafabec5de3e4a2ffc2ddc089603e2921fd203e2c4bad4ed3d7ecf61d14736db`.
