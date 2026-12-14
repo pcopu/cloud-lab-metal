@@ -49,3 +49,29 @@ Use the [benchmark instructions](README.md) with the timing adapter at [c2b3a6b]
 | Compiled timing executable | `82515a16f3403be795c91373af03457f6463aa7be5e0f961c8cbbbecd4b98a8a` |
 | Generic MSL | `3ceead6c2bfff3d0acb057b106c7824891f3a8a50d3ff85cf50d3c1b1c6f8361` |
 | Specialized MSL | `e20b04019dfdeea8ef35ecf86679c049da5c9bc3c59077be47df567bc40b17b5` |
+
+## Fixed-workload display replay
+
+On the same M2's built-in 60 Hz panel, the optimized path delivered **52.20 FPS in each order** versus 43.97 and 46.52 for the original scheduling loop. The two original passes had seven steady gaps of about 50 ms between them. Neither optimized pass had a gap longer than 33.34 ms. This is not a locked 60 FPS.
+
+The 1120×680-point window used 2× backing scale and the same 1283×779 physical draw size and camera plan as above. All eight runs submitted the same 124 frames. Rows are in execution order. There was a break after row 2 to check two zero timestamps. Both rows were kept unchanged and the remaining six were run in sequence. No concurrent screen-sharing stream was active.
+
+| Order | Variant | Rate/s | p50 / p95 / p99 ms | >40 ms | Busy ticks¹ | Cold drops | Estimated missed slots² |
+| ---: | --- | ---: | --- | ---: | ---: | ---: | ---: |
+| 1 | WebKit callback | 46.42 | 21 / 27 / 27 | 0 | n/a | n/a | n/a |
+| 2 | Original loop | 43.97 | 16.67 / 50 / 50 | 6 | 41 | 2 | 39 |
+| 3 | Display link | 47.56 | 16.67 / 33.33 / 33.33 | 0 | 38 | 2 | 28 |
+| 4 | Display link + specialized | 52.20 | 16.67 / 33.33 / 33.33 | 0 | 23 | 2 | 16 |
+| 5 | Display link + specialized | 52.20 | 16.67 / 33.33 / 33.33 | 0 | 23 | 1 | 16 |
+| 6 | Display link | 48.27 | 16.67 / 33.33 / 33.33 | 0 | 36 | 2 | 26 |
+| 7 | Original loop | 46.52 | 16.67 / 33.33 / 33.33 | 1 | 40 | 1 | 31 |
+| 8 | WebKit callback | 47.41 | 21 / 25 / 25 | 0 | n/a | n/a | n/a |
+
+Metal rates use real drawable presentation timestamps. WebKit rates use JavaScript callback entry, not physical presents. The faster Metal path still had a longer p95 gap than the browser callback proxy. A physical comparison against browser scanout cannot be inferred from this table. In every row there were zero gaps **strictly greater** than 50 ms; on this panel three refreshes are just under 50 ms.
+
+1. Busy ticks cover **all phases**. The renderer declined to submit on those callbacks. Separately, each Metal mode lost its first presentation and some also lost the second. All of these were among the four cold draws. The 12 warmups and 108 measured submissions in each native run had **zero dropped presents**.
+2. Missed slots are estimated from the 107 consecutive steady intervals, not an API count. The initial four interactions and warmups do not contribute. A single 33.33 ms interval consumes two 60 Hz slots even if both bounding frames were presented.
+
+The original loop spent up to 29.46 ms waiting for a drawable and allocating its extra presentation command buffer. The specialized loop's p95 acquisition time was 1.19 / 1.52 ms, though occasional waits still exceeded 17 ms. The latter loop's slower gaps did not consistently coincide with acquisition stalls. Timing the renderer requires more than measuring CPU submission.
+
+This fixed-index replay advances to the next camera pose only when a draw is submitted. It isolates the presentation loops, not elapsed-time animation or the exact installed app. The Metal arms share an engine. See [reproduction](README.md#visible-scheduling) with the `special` variant. Timing executable SHA-256: `964a757bcb53a20e19e8bf0ffbc0c108de235c795a0647a7099942b6a9a45014`.

@@ -51,6 +51,15 @@ node metal/Demo/Benchmark/cadence.mjs .parity/cadence
 
 The app comparison uses the actual old and current presentation loops with a fixed camera/scene per submitted frame. Browser frames are drawn on requestAnimationFrame. Metal draws are timed via drawable [presentedTime](https://developer.apple.com/documentation/metal/mtldrawable/presentedtime), counting a zero timestamp as a dropped present. WebKit reports callback timing only. A skipped busy tick does not mean a rendered frame was dropped. The nominal refresh counts are estimates, not measurements of physical scanout. Keep setup and first interaction timings separate from steady state.
 
+For the browser, the primary interval is measured from actual JS callback
+entry to callback entry. `requestedClock` separately retains the requested
+rAF timestamps. Neither is a measurement of physical browser scanout.
+For Metal, `droppedIndices` records every zero presentation time, including
+cold and warmup draws. `dropped` counts only the 108 measured submissions;
+zero timestamps are never treated as clock readings. Cold draws can be
+skipped, in which case they have no presentation latency. Both >40 ms and
+>50 ms counts are shown: three 60 Hz refreshes can measure just under 50 ms.
+
 The optional `special` variant uses the same trace specialization as the offscreen probe. To measure it, run `web original paced special special paced original web` and pass `--special` to the reader. Never infer a visual pass solely from a timing improvement.
 
 The fixed-index display run isolates clock and submission changes. Its two

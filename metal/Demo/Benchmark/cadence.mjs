@@ -25,6 +25,7 @@ function timing(deltas) {
   const missed = hz=>deltas.reduce((n,x)=>n+Math.max(0,Math.round(x*hz/1000)-1),0);
   return {interval:ms,fps:1000/ms.mean,medianFPS:1000/ms.p50,
     estimatedMissed60Hz:missed(60),estimatedMissedAtMaximum:missed(nominal),
+    stallsOver40ms:deltas.filter(f=>f>40).length,
     stallsOver50ms:deltas.filter(f=>f>50).length};
 }
 const all = new Map();
@@ -49,14 +50,24 @@ const runs = [...order,...[...order].reverse()].map((variant,k)=>{
   assert.equal(r.measured,108);
   assert.equal(r.records.length,124);
   const web = variant==='web';
-  const key = web ? 'callback' : 'present';
+  // Compare actual JS entry times, not the timestamps requested for the
+  // animation phase. Neither WebKit signal proves a physical presentation.
+  const key = web ? 'from' : 'present';
   assert.equal(r.backend,web?'WebGL2/WebKit':'Metal');
   assert.equal(r.signal,web?'requestAnimationFrame':'presentedTime');
+  for(const frame of r.records) {
+    assert(Number.isFinite(frame.from) && frame.from>=0);
+    assert(Number.isFinite(frame.submit) && frame.submit>=0);
+    assert(Number.isFinite(frame[key]) && frame[key]>=0);
+    if(web) assert(Number.isFinite(frame.callback) && frame.callback>=0);
+    else assert(Number.isFinite(frame.acquire) && frame.acquire>=0 && frame.acquire<=frame.submit);
+  }
+  const droppedIndices = web ? null : r.records.flatMap((v,i)=>v.present===0?[i]:[]);
   const samples = r.records.slice(16);
+  const requested = web ? timing(samples.slice(1).map((v,i)=>v.callback-samples[i].callback)) : null;
   const times = [];
   const values = [];
   for (const frame of samples) {
-    assert(Number.isFinite(frame[key]) && frame[key]>=0);
     if(web || frame[key]>0) times.push(frame[key]);
     if(frame.gpu!==undefined) values.push(frame.gpu);
   }
@@ -67,11 +78,19 @@ const runs = [...order,...[...order].reverse()].map((variant,k)=>{
   group.gaps.push(...gaps);
   const dropped = web ? null : samples.length-times.length;
   if(!web) group.dropped += dropped;
-  return {variant,signal:r.signal,setup:r.ready,firstSeedLightReset:
-      r.records.slice(0,4).map(row=>({submit:row.submit,gpu:row.gpu})),
+  return {variant,signal:r.signal,setup:r.ready,
+    timingBasis:web?'callback entry (proxy)':'actual drawable presentation',
+    requestedClock:requested,droppedIndices,
+    droppedCold:web?null:droppedIndices.filter(i=>i<4).length,
+    droppedWarmup:web?null:droppedIndices.filter(i=>i>=4 && i<16).length,
+    firstSeedLightReset:r.records.slice(0,4).map((row,i)=>({
+      submit:row.submit,gpu:row.gpu,dropped:web?null:row.present===0,
+      presentLatency:web||!row.present?null:row.present-row.from,
+      nextCallback:web?r.records[i+1].from-row.from:null
+    })),
     skippedBusyAllPhases:r.busy??null,dropped,submit:stats(samples.map(f=>f.submit)),gpu:stats(values),
     acquire:web?null:stats(samples.map(f=>f.acquire)),...timing(gaps)};
 });
 const pooled = Object.fromEntries([...all.entries()].map(([k,v])=>[k,
   {signal:v.signal,dropped:v.dropped,...timing(v.gaps)}]));
-console.log(JSON.stringify({plan,nominal,scale,runs,pooled},null,2));
+console.log(JSON.stringify({plan,nominal,scale,screen,runs,pooled},null,2));
