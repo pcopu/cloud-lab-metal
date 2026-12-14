@@ -8,11 +8,12 @@ import { checkout, digest, pinned } from '../../tools/pin.mjs';
 const target = process.argv[2];
 const fine = process.argv.length === 4 && process.argv[3] === '--fine';
 const stream = fine || (process.argv.length === 4 && process.argv[3] === '--stream');
+const twins = process.argv.length === 4 && process.argv[3] === '--twins';
 const mirrored = process.argv.length === 4 && process.argv[3] === '--decks';
 const browser = process.argv.length === 4 && process.argv[3] === '--web';
 const bent = process.argv.length === 4 && process.argv[3] === '--bend';
 const routes = process.argv.length === 4 && process.argv[3] === '--routes';
-assert((process.argv.length === 3 || mirrored || browser || routes || bent || stream) && /^\.parity\/[a-zA-Z0-9_-]{1,64}$/.test(target),
+assert((process.argv.length === 3 || twins || mirrored || browser || routes || bent || stream) && /^\.parity\/[a-zA-Z0-9_-]{1,64}$/.test(target),
   'Specify a new private output, e.g. .parity/front-local');
 const root = realpathSync(checkout);
 assert.equal(realpathSync('.'),root,'Run from the checkout root');
@@ -69,6 +70,7 @@ assert.equal(digest(readFileSync(join(dir,'SHA256SUMS'))),
   bent ? 'd8219edb0774e1049aef10d518b274e94ebab079db27e4b834cf7d51de05793a' :
   routes ? '4224edf3cbfc955264ec4dbb7fbf3a57ebc4fb78a4445fc6c24e89a597080364' :
   browser ? '06f240d25ddbec6c6aca0336a43d4d071927d56d89d3e0330f5dbb182cbaa83c' :
+  twins ? '5539242aa3e791a8db3cc6d7fd854e3c3375c022aaeb2170401c92c7b8446659' :
   mirrored ? '8f46322f1c5efc1bfc18fffe4d4f386c9d3c2289a40ef6b8c3c10cf508276b2e'
            : 'd8cda3d91be5814451a2e3c2bc2f60968eb6dd94317a0b7f4057c457de26c810');
 const assembly = readFileSync(join(dir,'assemble.sh'),'utf8');

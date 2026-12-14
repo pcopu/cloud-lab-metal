@@ -1030,6 +1030,24 @@ A deliberately empty interval failed the same check on all 256 pixels of
 a selected occupied tile. This does not establish how Apple's Metal
 compiler rounds trigonometry, or whether a new prepass pays for itself.
 
+An independent, **cloud-only** comparison of `--twins` split a layer's
+surviving interval around its longest certified gap, measured in bands.
+The selector retained all contributing samples observed across 3,440,640
+rays at the original pixel coordinates of 56 poses. The number of
+primary advection/field attempts fell from 272,271,461 with the
+single-interval variant to 195,828,274, a reduction of 28.08%.
+That is not a time saving: the extra tile work and per-step condition
+can offset it.
+
+The packed eight-byte tile decode reproduced all four bounds for
+223,988 tiles. In a separate whole-frame WebGL replay, all 88 draws
+matched the unculled image, history, probes and host records (440
+records, 454,683,584 binary bytes). Deliberately widening just the
+internal gap to cover both clouds changed both image and history on
+the two reset draws. These are controls for the proposed optimization,
+not a Metal GPU result. The four-arm [Apple GPU check](README.md#mirrored-layer-extension-separate-experiment)
+is required before timing.
+
 ## Single-renderer production replay at 42799ec
 
 The [strip-hashed audit](README.md#one-renderer-at-a-time-exact-regression-on-smaller-macs) compared two

@@ -8,19 +8,21 @@ import { digest } from '../../tools/pin.mjs';
 const dir = process.argv[2] ?? '.parity/front-verify';
 const flags = process.argv.slice(3);
 const bent = flags.includes('--bend');
+const twins = flags.includes('--twins');
 const binaries = flags.filter(flag=>/^--binary=[a-f0-9]{64}$/.test(flag));
-assert(flags.every(flag => ['--decks','--timing','--web','--routes','--bend'].includes(flag) ||
+assert(flags.every(flag => ['--twins','--decks','--timing','--web','--routes','--bend'].includes(flag) ||
                            binaries.includes(flag)));
-assert.equal(binaries.length,Number(bent),'--bend requires --binary=<independent SHA256>');
+assert.equal(binaries.length,Number(bent || twins),'--bend or --twins requires --binary=<independent SHA256>');
 assert.equal(new Set(flags).size,flags.length);
-const mirrored = flags.includes('--decks');
+assert(!twins || !flags.includes('--decks'),'Use --twins for both layer variants');
+const mirrored = twins || flags.includes('--decks');
 const browser = flags.includes('--web');
 assert(!browser || flags.length===1,'--web compares only the audited production arm, not experiments');
 assert(!bent || !flags.includes('--routes'),'Use --bend for all three arms');
 const routes = bent || flags.includes('--routes');
 assert(!routes || !mirrored,'Separate timelines must be run independently');
 const prior = mirrored || routes ? 'front' : 'base';
-const candidate = bent ? 'bend' : mirrored ? 'decks' : routes ? 'routes' : 'front';
+const candidate = bent ? 'bend' : twins ? 'twins' : mirrored ? 'decks' : routes ? 'routes' : 'front';
 const schedules = routes ? {
   front:'618652bf260840be7cfda4dac2c1d6c8b51fb3a7d532ae0cec618592c64aba2c',
   routes:'26b6e6ef415eee45445a01ce1131b4840702bda7e49f2f79a9750126ad7249b1'
@@ -36,6 +38,10 @@ const program = {
 };
 // A routes arm changes only admission; both bind the same shader.
 program.routes=program.front;
+if (twins) {
+  program.twins='895523f7a958d40ff40fcfb0f65fd6b507f51e6c89810e7e6d8794af46d75a6c';
+  schedules.twins=schedules.decks;
+}
 if(bent){
   schedules.bend=schedules.routes;
   program.bend='d9efb8721392c9e811a890e6a1a6dada6f7445e4d6842670cc3686e4430c8c4a';
@@ -70,6 +76,18 @@ function read(name,mode,count) {
     assert.equal(o.contract,'3d0dd634f1b8d21900688621f4dfa921e90230d0a4f99c319704ca02dd5d4f1f');
   }
   assert.equal(o.records.length,count);
+  if(twins){
+    assert.equal(o.manifest,'5539242aa3e791a8db3cc6d7fd854e3c3375c022aaeb2170401c92c7b8446659');
+    assert.equal(o.executable,binaries[0].slice('--binary='.length));
+    for(const [i,r] of o.records.entries()){
+      // In the fixed timeline, families 5 and 7 each have 28 eligible
+      // poses. Each has seven more in the 16-draw admission stress set.
+      const family=i<224?Math.floor(i/28):Math.floor((i-224)/16);
+      const expected=mode==='twins' && (family===5 || family===7) &&
+        (i<224 || [0,5,6,7,8,13,15].includes((i-224)%16));
+      assert.equal(r.twin,expected,'Unexpected twin dispatch: '+name+' '+i);
+    }
+  }
   if(bent){
     assert.equal(o.manifest,'d8219edb0774e1049aef10d518b274e94ebab079db27e4b834cf7d51de05793a');
     assert.equal(o.executable,binaries[0].slice('--binary='.length));
@@ -87,6 +105,7 @@ const changes = [];
 const controls = {};
 const hash = x=>assert.match(x,/^[0-9a-f]{64}$/);
 const arms=bent ? ['front','routes','bend'] : mirrored ? ['base','front','decks'] : [prior,candidate];
+if (twins) arms.push('twins');
 for(const mode of arms){
   const {records} = read('audit-'+mode,mode,routes?376:352);
   const schedule = records.map(({cache,current,extra,id,pixels,primary,write})=>
@@ -117,6 +136,10 @@ const outcome = {
   added:rows.filter((r,i)=>fresh(i)).length,changed:changes,
   timeline:rows.slice(0,224).filter(r=>r.extra).length
 };
+if(mirrored) {
+  assert.equal(outcome.added,70);
+  assert.equal(rows.slice(0,224).filter((_,i)=>fresh(i)).length,56);
+}
 if(routes){
   if(bent){
     assert(rows.every((r,i)=>r.bend===fresh(i)));
@@ -146,7 +169,8 @@ if(changes.length){
   // evidence for the complete image checks above.
   const witness={};
   const control=browser?'web':prior;
-  const order=bent ? [...arms,...arms.slice().reverse()] : [control,candidate,candidate,control];
+  const order=twins ? ['front','decks','twins','twins','decks','front']
+    : bent ? [...arms,...arms.slice().reverse()] : [control,candidate,candidate,control];
   outcome.runs=order.map((mode,i)=>{
     const {ready,records} = read((i+1)+'-'+mode,mode,224);
     assert(Number.isFinite(ready)&&ready>0);

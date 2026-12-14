@@ -7,7 +7,8 @@ import { checkout, digest } from '../../tools/pin.mjs';
 import { reuse, sharedAssembly } from './share-stage.mjs';
 
 const target = process.argv[2] ?? '.parity/front-verify';
-const mirrored = process.argv[3] === '--decks';
+const twins = process.argv[3] === '--twins';
+const mirrored = twins || process.argv[3] === '--decks';
 const bent = process.argv[3] === '--bend';
 const routes = bent || process.argv[3] === '--routes';
 assert(process.argv.length <= 3 || ((mirrored || routes) && process.argv.length === 4));
@@ -72,11 +73,18 @@ if (mirrored) {
   attachDecks(once);
   swift += '\n'+read(here+'DeckRanges.swift');
 }
+if (twins) {
+  const { attachTwins } = await import('./twin-study.mjs');
+  attachTwins(once);
+  swift += '\n'+read(here+'TwinDeck.swift');
+}
 assert(!swift.includes('WebKit') && !swift.includes('import AppKit'));
 assert.equal(digest(swift),bent
   ? '6ff30fa828192e67f1065d7f7cd223bc70736302d126e737d0397bccfa013fd4'
   : routes
   ? '07ec58da54b645a403811f0d87fd163f7b3a29c20faa11e9a386688ebc73244f'
+  : twins
+  ? '969e601d9156064d356c030650d8c4c96e83aa38f3ce849605c798dcd381c921'
   : mirrored
   ? '89f8f5bb9d4f6152f1e9aabfba53480700158f11162c4f27574b31a195c62769'
   : 'cdb4722535ba6858cd2839904438248a806df8dd7989010b0270832e1c2a12dc');

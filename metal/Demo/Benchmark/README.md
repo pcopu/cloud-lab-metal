@@ -1011,6 +1011,50 @@ Here `active` is just the newly enabled layer draws (48 scored per run).
 `all` still covers 192 draws, including the six other families. A change
 in eligible samples or in this Metal-only test is not a WebGL speedup.
 
+#### Two separated layers (`--twins`)
+
+A reflected layer can leave a wide gap in front of the next cloud.
+This experiment uses the **same** prefix buffer and slab bounds, but
+checks two sets of 32 bands. Each tile stores the outer interval and
+the widest internal run of certified empty bands in eight bytes.
+The fragment tests the actual jittered sample against the gap. It
+still updates the march distance once per original step. No density,
+scattering, lens, or accumulation math is approximated.
+
+Use another fresh build. The executable and assembly manifest are
+checked for every capture, and the regular three arms must still pass.
+Do not copy earlier JSON into this run.
+
+```sh
+set -e
+d=.parity/two-layers
+node metal/Demo/Benchmark/front-local.mjs "$d" --twins
+(cd "$d" && bash build-local.sh)
+bin=$(shasum -a 256 "$d/Timing" | cut -c1-64)
+for mode in base front decks twins; do
+  (cd "$d" && ./Timing audit "$mode" > "audit-$mode.json")
+done
+node metal/Demo/Benchmark/front-report.mjs "$d" --twins --binary="$bin"
+```
+
+Only if that exits successfully, run the same three moving paths
+in both orders, without mixing binaries:
+
+```sh
+i=0
+for mode in front decks twins twins decks front; do
+  i=$((i+1))
+  (cd "$d" && ./Timing timing "$mode" > "$i-$mode.json")
+done
+node metal/Demo/Benchmark/front-report.mjs "$d" --twins --binary="$bin" --timing
+```
+
+The two layer variants must accelerate exactly the same 70 additional
+audit draws, including the same 56 timeline poses. The reporter rejects
+a missed dispatch or a changed fallback. Keep the 48 newly eligible
+scored draws separate from all 192; the six other families still count
+toward the total cost.
+
 ## Moving families versus WebKit (separate from Sun gate)
 
 The **same 224-pose program** can compare the production Metal path with
