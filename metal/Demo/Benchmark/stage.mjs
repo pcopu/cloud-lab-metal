@@ -7,6 +7,8 @@ import { join } from 'node:path';
 import { checkout, digest } from '../../tools/pin.mjs';
 
 const target = process.argv[2] ?? '.parity/timing';
+const flags = process.argv.slice(3);
+if (flags.length>1 || flags.some(arg=>!['--display','--stages'].includes(arg))) throw Error('Choose at most one timing mode');
 mkdirSync(target,{recursive:true});
 const output = [];
 function save(name,data) {
@@ -54,7 +56,12 @@ if (process.argv.includes('--display')) {
   const { visible } = await import('./display.mjs');
   visible(read,instrumented,save,baseline);
 } else {
-  save('Timing.swift',instrumented+'\n'+read('Demo/Benchmark/Probe.swift'));
+  let timing = instrumented+'\n'+read('Demo/Benchmark/Probe.swift');
+  if (flags.includes('--stages')) {
+    const { instrument } = await import('./stage-timer.mjs');
+    timing = instrument(timing,read);
+  }
+  save('Timing.swift',timing);
   save('Web.js',read('Demo/Benchmark/Web.js'));
 }
 save('assemble.sh',read('Demo/Benchmark/assemble.sh'));

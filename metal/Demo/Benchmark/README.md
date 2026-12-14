@@ -129,3 +129,29 @@ window, even if a phase never got its second sample. For WebKit, that is a
 callback entry rate. If a transition or steady window is unmeasurable the
 report preserves the partial observations, marks the missing phases, and
 exits with status 2 instead of inventing a frame rate.
+
+## GPU stage attribution, not a speed score
+
+Use the optional stage adapter to separate the trace render pass, history mip generation
+and lens pass. It attaches [counter samples](https://developer.apple.com/documentation/metal/converting-gpu-timestamps-into-cpu-time)
+to the normal encoders on supporting Macs. It does not issue additional draws or
+fences. Sampling may change GPU scheduling. Never mix a profiled time into a speed
+comparison.
+
+```sh
+node metal/Demo/Benchmark/stage.mjs .parity/stages --stages
+(
+  set -e
+  cd .parity/stages
+  mkdir cache
+  bash assemble.sh ../local-oracle "$PWD/cache"
+  ./Timing special > special-stages.json
+)
+node metal/Demo/Benchmark/stage-report.mjs .parity/stages/special-stages.json .parity/timing/3-special.json
+```
+
+The optional second argument supplies an ordinary same-device run with the same
+plan and 124 probe colors. The reader counts unavailable samples and omits them
+rather than reporting a zero cost. It merges overlapping intervals before computing
+unattributed time. Missing counters, a failed allocation or an unresolvable clock
+return a diagnostic and status 2. Only use this with the pinned Sun gate workload.
