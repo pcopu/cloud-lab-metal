@@ -83,6 +83,15 @@ const signal = {
   singletrim:'0a1a0337f9a195256fa4d9dc2d0486d2d75c8da2967b6e053ea700fd327151c3'
 };
 import { boost } from './boost-stamps.mjs';
+const uniforms = {
+  base:'9da3507e1505ad297100cdf4f280deaa20a15c296c8b2f9db7f6e70825e2c89c',
+  bounds:'06af2395827eb0068041efd8ec7a8ab5d9e4e0da0d6c6b94e20ad84fec7fd2b6',
+  surface:'23ddec40e721b75fdbe511f47c7bfa9b920f9dc8709761bc812d6f9ede636d7d',
+  flow:'7c02702a727d602614ea0556b5c8a8ad9b749c15994945560c6521d4ed22ecee',
+  energy:'0d946fb67438ca796097c8ff9b2ec3164ca6b4d96f58178dfd8c548126c251a6',
+  scene:'5a8b98d0cfbcfcd1924e1747203146abb176057525b8b2b9cb1684aa5c90ba4b',
+  shape:'4c828ffbbc27103a6cf24f4a324b4b5bd43ae8a92faf967b659a33f63a51a814'
+};
 const filters = {
   base:'9da3507e1505ad297100cdf4f280deaa20a15c296c8b2f9db7f6e70825e2c89c',
   static:'a0d835953d436319e33ef4195e6ca4bd9b5cdc0968cc92141273170ece48bc6d',
@@ -111,8 +120,8 @@ const tiers = {
   both:'1da47c35bedc1e1e577494c4bf5ff562bb0c8ab64e4cf3ec9cc10960d87b9626'
 };
 const root=process.argv[2];
-assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase','--signal','--boost','--tiers','--voxels','--shafts','--filters'].includes(process.argv[3]));
-const stamps=({'--filters':filters,'--shafts':shafts,'--voxels':voxels,'--tiers':tiers,'--boost':boost,'--signal':signal,'--phase':phase,'--atlas':atlas,'--flow':flow,'--bounds':bounds,'--grid':grids,'--fusion':combined,'--tiles':second})[process.argv[3]]??first;
+assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase','--signal','--boost','--tiers','--voxels','--shafts','--filters','--uniforms'].includes(process.argv[3]));
+const stamps=({'--uniforms':uniforms,'--filters':filters,'--shafts':shafts,'--voxels':voxels,'--tiers':tiers,'--boost':boost,'--signal':signal,'--phase':phase,'--atlas':atlas,'--flow':flow,'--bounds':bounds,'--grid':grids,'--fusion':combined,'--tiles':second})[process.argv[3]]??first;
 const plan='d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b';
 function read(name,expected) {
   const data=JSON.parse(readFileSync(join(root,name+'.json')));
@@ -133,10 +142,10 @@ function read(name,expected) {
     if (mode==='compact'||mode==='both') levels[levels.length-1]='size';
     assert.deepEqual(data.levels,levels);
   }
-  if (stamps === shafts) {
+  if (stamps === shafts || stamps===uniforms) {
     const [w,h]=[Math.ceil(1283/16),Math.ceil(779/16)];
     const selected=expected.at(-1);
-    const active=selected===shafts.bounds||selected===shafts.paired;
+    const active=selected!==undefined&&selected!==shafts.base;
     const draws=active?(expected.length===2?11:124):0;
     assert.equal(data.shafts,draws);
     assert.equal(data.rebuilds,active?4:0);

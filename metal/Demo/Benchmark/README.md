@@ -710,3 +710,33 @@ within that mip remains linear. All retain linear mip blending at 3.6.
 respectively, to [Apple's size-oriented compiler option](https://developer.apple.com/documentation/metal/mtllibraryoptimizationlevel/size).
 The report verifies the effective optimization level and exact shader
 digest independently. All changes are limited to the study library.
+
+## Uniform specialization screen
+
+Use `--uniforms` for stage and screen-report. The base pipeline is
+unmodified Entry. **bounds** adds the light-shaft support prepass.
+The remaining arms keep that same prepass and replace selected
+invariant trace inputs with their exact Float32 bits:
+
+* **surface**: lighting colors, scattering, rays, haze and halo;
+* **flow**: advection coefficients;
+* **energy**: erosion and extinction;
+* **scene**: those three sets together;
+* **shape**: scene plus box dimensions and center.
+
+The initial values come from the local reference at startup, not
+from a built-in table. The adapter checks all four lanes of every
+selected slot before each draw, including the sign bit of zero.
+It refuses an ineligible frame. No sampler position, sun direction,
+seed offset, camera, time or rendered output is baked in.
+
+```sh
+for a in bounds surface flow energy scene shape; do
+  ./Timing pixels "$a" >"pixels-$a.json" || exit 1
+done
+n=0
+for a in web base bounds surface flow energy scene shape shape scene energy flow surface bounds base web; do
+  n=$((n+1))
+  ./Timing "$a" >"$n-$a.json" || exit 1
+done
+```

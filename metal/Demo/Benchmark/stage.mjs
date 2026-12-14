@@ -8,7 +8,7 @@ import { checkout, digest } from '../../tools/pin.mjs';
 
 const target = process.argv[2] ?? '.parity/timing';
 const flags = process.argv.slice(3);
-if (flags.length>1 || flags.some(arg=>!['--display','--stages','--flight','--envelope','--near','--engine','--screen','--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase','--signal','--boost','--audit','--tiers','--filters','--shafts','--voxels'].includes(arg))) throw Error('Choose at most one timing mode');
+if (flags.length>1 || flags.some(arg=>!['--display','--stages','--flight','--envelope','--near','--engine','--screen','--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase','--signal','--boost','--audit','--tiers','--uniforms','--filters','--shafts','--voxels'].includes(arg))) throw Error('Choose at most one timing mode');
 mkdirSync(target,{recursive:true});
 const output = [];
 function save(name,data) {
@@ -20,6 +20,7 @@ const parts = ['CloudLabMetal/Scene','CloudLabMetal/Scaffold','CloudLabMetal/Fra
   'Flight/Camera','Flight/Passage','Flight/RenderPassage'];
 // Isolated study controls remain reproducible as new winners are adopted.
 const boundsPin='4436a01804295c650ee95014188368a284a139e5';
+const entryStudy=['--tiers','--uniforms','--filters','--shafts','--voxels'].includes(flags[0]);
 const entryPin='715c313f71527f713616a6269140dff42484aae9';
 const atlasPin='0e5c9227a588345f9abf44b98bcc3080a32aa6fe';
 const singlePin='37529cfd340655104faf08c6649bd59d02410030';
@@ -27,7 +28,7 @@ function at(pin,name) {
   return execFileSync('git',['show',pin+':metal/'+name],{cwd:checkout,encoding:'utf8'});
 }
 function read(name) {
-  if (['--tiers','--filters','--shafts','--voxels'].includes(flags[0]) && name==='CloudLabMetal/TraceEnvelope.swift') return at(entryPin,name);
+  if (entryStudy && name==='CloudLabMetal/TraceEnvelope.swift') return at(entryPin,name);
   if (['--atlas','--phase','--signal','--boost','--audit'].includes(flags[0]) && name==='CloudLabMetal/TraceEnvelope.swift') return at(atlasPin,name);
   if(name==='CloudLabMetal/TraceEnvelope.swift' && !flags.includes('--engine')) return at(boundsPin,name);
   return readFileSync(checkout+'metal/'+name,'utf8');
@@ -39,7 +40,7 @@ function once(text,pattern,patch) {
 // Historical cost/dispatch experiments use the single-step Metal control,
 // not a newer production shader silently substituted into the baseline.
 function control(name) {
-  if(['--tiers','--filters','--shafts','--voxels'].includes(flags[0])) return at(entryPin,name+'.swift');
+  if(entryStudy) return at(entryPin,name+'.swift');
   if(['--atlas','--phase','--signal','--boost','--audit'].includes(flags[0])) return at(atlasPin,name+'.swift');
   if(flags.includes('--engine')) return read(name+'.swift');
   return at(flags.some(f=>['--screen','--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase','--signal','--boost','--audit'].includes(f)) ? boundsPin : singlePin,name+'.swift');
@@ -77,7 +78,7 @@ const trial = {'--flight':'pair','--envelope':'envelope','--near':'near','--engi
 if (trial) {
   const { flightTrial } = await import('./flight-stage.mjs');
   flightTrial(read,paired,save,trial);
-} else if (['--filters','--shafts','--voxels','--tiers','--screen','--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase','--signal','--boost','--audit'].includes(flags[0])) {
+} else if (['--uniforms','--filters','--shafts','--voxels','--tiers','--screen','--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase','--signal','--boost','--audit'].includes(flags[0])) {
   const { screen } = await import('./screen-stage.mjs');
   screen(read,paired,save,flags[0]);
 } else if (flags.includes('--display')) {
@@ -93,7 +94,7 @@ if (trial) {
   save('Web.js',read('Demo/Benchmark/Web.js'));
 }
 let assembly = read('Demo/Benchmark/assemble.sh');
-if(flags.includes('--engine') || ['--tiers','--filters','--shafts','--voxels'].includes(flags[0]) || flags.includes('--bounds') || flags.includes('--flow') || ['--atlas','--phase','--signal','--boost','--audit'].includes(flags[0])) {
+if(flags.includes('--engine') || entryStudy || flags.includes('--bounds') || flags.includes('--flow') || ['--atlas','--phase','--signal','--boost','--audit'].includes(flags[0])) {
   const { sharedAssembly } = await import('./share-stage.mjs');
   assembly = sharedAssembly(assembly);
 }

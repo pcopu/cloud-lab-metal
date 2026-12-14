@@ -659,3 +659,24 @@ Cold wall time (first draw / seed / light-only / reset, in ms):
 The warm gain is small but positive in both orders. It is not yet a
 full-sequence proof of equivalence or a production result. Executable
 SHA-256: `8d8999c48613f425ed3bd478e6ca399977d22e3e014124c89d984ce054b03697`.
+
+## Constant-sampler screen
+
+Apple M2, source `0e7b00e`. All 54,970,135 candidate/control image
+pixels and all timed RGB witnesses were equal. The checker also verified
+the actual optimization level for every library, independent of the MSL
+source hash.
+
+| 108 scored frames, FPS | Forward | Reverse |
+| --- | ---: | ---: |
+| WebKit | 53.92 | 53.39 |
+| Entry | 91.37 | 91.81 |
+| Static | 91.46 | 91.71 |
+| Level | 91.54 | 91.71 |
+| Nearest | 91.67 | 91.24 |
+| Compact | 91.44 | 91.59 |
+| Both | 91.82 | 91.21 |
+
+None beat Entry in both orders. Keep the dynamic sampler and default
+optimization level. Executable SHA-256:
+`7a9c2c9c777a83375be2078a2188bf2128a80cb7c6706d2702850107f24b3cea`.

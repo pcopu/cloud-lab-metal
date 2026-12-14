@@ -16,7 +16,7 @@ export function screen(read, engine, save, mode) {
     if(code.split(from).length!==2) throw Error('Study source changed: '+from);
     code=code.replace(from,()=>to);
   }
-  const baseline = ['--atlas','--phase','--signal','--boost','--tiers','--voxels','--shafts','--filters'].includes(mode) ? 'SaturatedEnvelope' : 'TraceEnvelope';
+  const baseline = ['--atlas','--phase','--signal','--boost','--tiers','--voxels','--shafts','--filters','--uniforms'].includes(mode) ? 'SaturatedEnvelope' : 'TraceEnvelope';
   once('let code = '+baseline+'.source(flight,digest:digest),',
        'let envelope = '+baseline+'.source(flight,digest:digest),\n              let code = ScreenLog.compileInput(envelope),');
   once('        usedEnvelope = accelerated',[
@@ -100,41 +100,35 @@ export function screen(read, engine, save, mode) {
     code+='\n'+read('Demo/Benchmark/LocalRayMask.swift');
     code+='\n'+cells+'\n'+read('Demo/Benchmark/SignalStudy.swift');
   }
-  if(mode === '--tiers') {
-    code = code.replaceAll('MarchStudy.stamps','TierStudy.stamps')
-      .replaceAll('MarchStudy.adjusted','TierStudy.adjusted');
+  const entryModes = {
+    '--tiers':['TierStudy',tiers,'ChannelTiers'],
+    '--filters':['FilterStudy',filters,'FilterStudy'],
+    '--shafts':['ShaftStudy',shafts,'ClearShafts'],
+    '--voxels':['VolumeStudy',voxels,'EntryInterior','VolumeStudy'],
+    '--uniforms':['UniformStudy',shafts,'ClearShafts','UniformStudy'],
+  };
+  if (Object.hasOwn(entryModes,mode)) {
+    const [study,attach,...parts]=entryModes[mode];
+    code = code.replaceAll('MarchStudy.stamps',study+'.stamps')
+      .replaceAll('MarchStudy.adjusted',study+'.adjusted');
     once('guard Probe.digest(Data(s.utf8)) == TraceEnvelope.output,',
          'guard Probe.digest(Data(s.utf8)) == SaturatedEnvelope.output,');
-    tiers(once);
+    attach(once);
+    if (mode==='--uniforms') {
+      once('    private let filter: LocalRayFilter?',[
+        '    private let filter: LocalRayFilter?',
+        '    let frozenMode=ScreenLog.mode'
+      ].join('\n'));
+      const verify='        var shadow: MTLBuffer?';
+      once(verify,[
+        '        guard let bins=programs.envelope?.bins, UniformStudy.matches(args,bins.frozenMode)',
+        '        else { Probe.fail("Scene constant changed: refusing to score.") }',
+        verify
+      ].join('\n'));
+    }
     const cells = reuse(read,once);
-    code+='\n'+cells+'\n'+read('Demo/Benchmark/ChannelTiers.swift');
-  }
-  if(mode === '--filters') {
-    code = code.replaceAll('MarchStudy.stamps','FilterStudy.stamps')
-      .replaceAll('MarchStudy.adjusted','FilterStudy.adjusted');
-    once('guard Probe.digest(Data(s.utf8)) == TraceEnvelope.output,',
-         'guard Probe.digest(Data(s.utf8)) == SaturatedEnvelope.output,');
-    filters(once);
-    const cells = reuse(read,once);
-    code+='\n'+cells+'\n'+read('Demo/Benchmark/FilterStudy.swift');
-  }
-  if(mode === '--shafts') {
-    code = code.replaceAll('MarchStudy.stamps','ShaftStudy.stamps')
-      .replaceAll('MarchStudy.adjusted','ShaftStudy.adjusted');
-    once('guard Probe.digest(Data(s.utf8)) == TraceEnvelope.output,',
-         'guard Probe.digest(Data(s.utf8)) == SaturatedEnvelope.output,');
-    shafts(once);
-    const cells = reuse(read,once);
-    code+='\n'+cells+'\n'+read('Demo/Benchmark/ClearShafts.swift');
-  }
-  if(mode === '--voxels') {
-    code = code.replaceAll('MarchStudy.stamps','VolumeStudy.stamps')
-      .replaceAll('MarchStudy.adjusted','VolumeStudy.adjusted');
-    once('guard Probe.digest(Data(s.utf8)) == TraceEnvelope.output,',
-         'guard Probe.digest(Data(s.utf8)) == SaturatedEnvelope.output,');
-    voxels(once);
-    const cells = reuse(read,once);
-    code+='\n'+cells+'\n'+read('Demo/Benchmark/EntryInterior.swift')+'\n'+read('Demo/Benchmark/VolumeStudy.swift');
+    code+='\n'+cells;
+    for (const part of parts) code+='\n'+read('Demo/Benchmark/'+part+'.swift');
   }
   if(mode === '--boost') {
     code = code.replaceAll('MarchStudy.stamps','BoostStudy.stamps')
