@@ -680,3 +680,58 @@ source hash.
 None beat Entry in both orders. Keep the dynamic sampler and default
 optimization level. Executable SHA-256:
 `7a9c2c9c777a83375be2078a2188bf2128a80cb7c6706d2702850107f24b3cea`.
+
+## Draw-invariant study at 4d96077
+
+This independent screen used the same 1,283 × 779, 124-position sequence,
+with 108 scored frames in each order. The control and every variant used
+the same density, light, shaft and history work. The extra pipelines were
+eligible on every measured draw. Their literal substitutions did not
+mean all arithmetic was bit-identical after compilation.
+
+| Arm | Forward FPS | Reverse FPS | Different final pixels / 10,994,027 | Max RGB delta / 255 |
+|---|---:|---:|---:|---:|
+| WebKit | 54.11 | 53.84 | — | — |
+| Entry (shipping) | 91.70 | 91.32 | — | — |
+| Light-shaft bounds | 92.63 | 91.87 | 0 | 0 |
+| Surface | 92.64 | 92.54 | 61 | 1 |
+| Flow | 92.22 | 92.19 | 0 | 0 |
+| Energy | 91.98 | 92.27 | 32 | 1 |
+| Scene | 92.52 | 91.98 | 88 | 1 |
+| Shape | 92.78 | 91.30 | 1,358 | 2 |
+
+All timing witnesses matched. No full-image alpha changed. The exact
+light-shaft study gained 1.02% and 0.60% over Entry, not enough evidence
+to justify another compute prepass and cold cache in the shipped path.
+The flow arm was exact on these images but did not consistently beat
+light-shaft bounds. No uniform specialization was promoted.
+
+## Real-time presentation with Entry at 711a694
+
+Physical 60 Hz, 2× Apple M2 display; awake and unmirrored, no screen
+sharing. WebKit ran in an isolated visible WebView. The old and new native
+arms are separate instrumented builds of the original demo engine at
+5d08556 and the current 715c313 engine. They are not the installed binary.
+Each ran alone for eight seconds in the order below at 1,283 × 779. The
+elapsed Passage clock drove the camera including skipped callbacks. The
+largest pose error against the reference replay was 8.89 × 10⁻¹⁶ or less.
+
+| Steady interval [1,6) s | Events | FPS | p95 / p99 / max interval (ms) | Missed refresh estimate | p95 nextDrawable (ms) |
+|---|---:|---:|---:|---:|---:|
+| WebKit callbacks | 230 | 46.00 | 24 / 25 / 25 | — | — |
+| Original presents | 230 | 45.95 | 33.33 / 33.33 / 50 | 70 | 4.56 |
+| Entry presents | 300 | 60.00 | 16.67 / 16.67 / 16.67 | 0 | 1.21 |
+| Entry presents | 300 | 60.00 | 16.67 / 16.67 / 16.67 | 0 | 1.06 |
+| Original presents | 200 | 40.07 | 33.33 / 33.33 / 50 | 99 | 9.21 |
+| WebKit callbacks | 179 | 35.73 | 29 / 30 / 31 | — | — |
+
+These are actual drawable presents on Metal, not command completions.
+WebKit only exposes requestAnimationFrame here; its callback cadence is
+a proxy, **not measured presents**. Both ends of each counted interval
+had to fall within the steady window. Entry had zero steady busy skips,
+drawable failures or dropped presents. The original had 70/98 busy skips.
+Including startup and edits, Entry presented 477 frames in each run with
+2/1 submitted draws never presented. First present was 118/70 ms after
+startup; seed edits took 68/87 ms and light edits 68/70 ms to reach the
+screen. These transitions still cost more than one refresh. A 60 Hz
+presentation limit is not a renderer throughput score.
