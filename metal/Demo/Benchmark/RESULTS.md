@@ -11,6 +11,9 @@ throughput target has been reached.
 The [moving renderer](#expanded-moving-volumes-on-m2) also accelerates
 selected views across six cloud families. Its 352-image audit compares
 Metal with Metal and does not change the Sun flight numbers above.
+The optional [mirrored-layer](#mirrored-layers-apple-m2-audit-and-timing)
+and [CPU seed](#cpu-seed-generation-on-apple-m2) studies have separate
+native results and are not selected in production.
 
 ## First specialization
 
@@ -1010,13 +1013,50 @@ frames in every run. All 224 RGB probes matched across all four runs.
 Study source: `e6cf914`. Executable SHA-256:
 `d1ccb3eb45741fe6dc4ef35220e4a081ef2e6ada3c56877722da63d8c08f708a`.
 
-## Mirrored layers: validation work only
+## Mirrored layers: Apple M2 audit and timing
 
-The `--decks` experiment is **not** a production optimization or a speed
-claim. The two mirrored families normally stay on the unchanged path.
-Its added pass computes a candidate tile interval in reflected space.
-The matching [audit](README.md#mirrored-layer-extension-separate-experiment)
-requires three fresh Metal captures before any timing is meaningful.
+The optional `--decks` arm is verified on this workload but is not
+selected in production. The two mirrored families still use fallback
+in the production renderer. The added pass computes a conservative
+tile interval in reflected space.
+
+The [three-arm native audit](README.md#mirrored-layer-extension-separate-experiment)
+compared Base, Front and Decks. Each completed 352 draws. Every full
+final image and continuation history, including alpha, was identical
+across arms: **226,989,296 pixels per plane**. Draw arguments, cache
+counts, buffer extents and history indices also matched. Decks enabled
+70 additional draws over Front: 56 full-size poses and 14 edge cases.
+It retained all earlier accelerated draws, and 72 draws still used
+fallback. The two control arms also matched the earlier independent
+Base/Front audit.
+
+After parity passed, the same executable ran Front → Decks → Decks →
+Front. It drew 224 frames per run at 1283 × 779 and timed 192 after
+excluding the first four draws per family. The 48 newly enabled mirror
+draws are also shown separately. All four runs matched every RGB
+witness and had zero scored draws above 33⅓ ms.
+
+| Run | Path | All eight families FPS | Newly enabled mirrors FPS | Wall p95 / p99 ms |
+|---:|---|---:|---:|---:|
+| 1 | Front | 49.31 | 36.21 | 31.81 / 32.48 |
+| 2 | Decks | 52.92 | 43.99 | 31.73 / 32.35 |
+| 3 | Decks | 52.35 | 43.61 | 32.07 / 32.62 |
+| 4 | Front | 49.67 | 36.41 | 32.02 / 32.36 |
+
+Aggregate throughput improved **7.33% and 5.39%** in the two orders.
+The newly enabled mirror draws improved **21.49% and 19.77%**;
+both mirrored families improved in both orders. The six other families
+keep the Front dispatch; measured per-family differences on their
+unchanged path ranged from −2.40% to +1.70%. This is an offscreen
+**Metal-to-Metal** comparison, not display delivery or a new WebGL
+gate result. Decks was not tested as part of the production renderer
+or on other GPUs.
+
+Study source: [c5cb4e4](https://github.com/pcopu/cloud-lab-metal/commit/c5cb4e4c1d4182105dee0ed05838c51c88914740).
+Timing executable SHA-256:
+`ee49d84e2528870590cda9b0dfb964e1fd912d5b396db6b4a2f7a6eb930d9b5d`.
+Plan SHA-256:
+`41f6b12b5733310febcf91ee4f53b8883bcab391356a2d8dae33594e90b9f57a`.
 
 In a separate, offline WebGL 2 oracle replay, substituting those intervals
 for the two mirror families left full images and continuation histories
@@ -1027,8 +1067,8 @@ the **bounds** of 149 of 223,988 tiles. All 36,688 visible pixels of
 those tiles were checked against the unculled ray loop. No occupied
 sample was omitted among 1,254,292 skipped out of 4,428,853 tested steps.
 A deliberately empty interval failed the same check on all 256 pixels of
-a selected occupied tile. This does not establish how Apple's Metal
-compiler rounds trigonometry, or whether a new prepass pays for itself.
+a selected occupied tile. This checks the selection model independently
+of the M2 experiment.
 
 An independent, **cloud-only** comparison of `--twins` split a layer's
 surviving interval around its longest certified gap, measured in bands.
@@ -1047,6 +1087,30 @@ internal gap to cover both clouds changed both image and history on
 the two reset draws. These are controls for the proposed optimization,
 not a Metal GPU result. The four-arm [Apple GPU check](README.md#mirrored-layer-extension-separate-experiment)
 is required before timing.
+
+## CPU seed generation on Apple M2
+
+The [seed study](README.md#cpu-seed-edits-experimental) compared the
+current serial builder and the experimental disjoint-Z builder in one
+optimized native executable. Each order covered all eight families and
+ten seeds, including 0 and UInt32.max. All **80 pairs and 80,655,780 bytes
+per order** matched: the complete voxel volumes, packed Float32 lobe
+records and Float64 offsets. Timing includes dispatch, but excludes the
+equality checks. The striped builder was faster in all 160 timed pairs.
+
+| Order | Serial median ms | Striped median ms | Median ratio | Serial p95 ms | Striped p95 ms |
+|---|---:|---:|---:|---:|---:|
+| Forward | 3.0581 | 0.7339 | 4.17× | 4.8498 | 1.2630 |
+| Reverse | 2.8990 | 0.7235 | 4.01× | 4.7087 | 1.1239 |
+
+The measured gain is for formation generation on the CPU, not GPU
+bakes, seed-to-display latency or frame throughput. The app and library
+still select the serial builder. The study does not cover concurrent
+renderer workloads or other Apple devices.
+
+Study source: [fc4955e](https://github.com/pcopu/cloud-lab-metal/commit/fc4955ebd7d4108dc962d47139d9cd4217d5a2e9).
+SeedProbe executable SHA-256:
+`468b7817edd84adffe78db90e30a5cc6c9139752e766f33635ee3aa8346c8639`.
 
 ## Single-renderer production replay at 42799ec
 

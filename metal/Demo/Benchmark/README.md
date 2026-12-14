@@ -1008,8 +1008,9 @@ node metal/Demo/Benchmark/front-report.mjs .parity/mirror-verify --decks --timin
 ```
 
 Here `active` is just the newly enabled layer draws (48 scored per run).
-`all` still covers 192 draws, including the six other families. A change
-in eligible samples or in this Metal-only test is not a WebGL speedup.
+`all` still covers 192 draws, including the six other families. See the
+[Apple M2 parity and timing results](RESULTS.md#mirrored-layers-apple-m2-audit-and-timing).
+This stays an optional benchmark arm; it is not a WebGL speedup.
 
 #### Two separated layers (`--twins`)
 
@@ -1347,4 +1348,6 @@ latency, FPS or a WebGL comparison.
 A nine-CPU Linux run of the extended sweep matched 2,064,743,168 bytes
 in **each** order. Serial medians were 6.14 and 6.16 ms, compared to
 1.36 and 1.33 ms striped. Corresponding p95s were 11.49/10.82 and
-2.75/3.06 ms. This does not establish performance on Apple Silicon.
+2.75/3.06 ms. The separate [Apple M2 replay](RESULTS.md#cpu-seed-generation-on-apple-m2)
+checked 80 pairs per order and measured about 4× at the median.
+Neither result changes which builder the app uses.
