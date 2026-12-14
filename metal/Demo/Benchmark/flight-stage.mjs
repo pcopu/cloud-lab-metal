@@ -38,6 +38,24 @@ export function flightTrial(read, engine, save, candidate) {
     [read('CloudLabMetal/TraceEnvelope.swift')];
   if (candidate === 'near') sources.push(read('Demo/Benchmark/TraceEnvelope.swift'));
   if (candidate === 'engine') {
+    // Losing the optional local refinement is safe at runtime, but a
+    // benchmark of the refined shader must not credit the broad fallback.
+    const fallback = '        return ranges\n    }\n}\n\nprivate final class LocalRayFilter';
+    const endpoints = '        let steps = RayWindow.endpoints';
+    if (sources[0].split(fallback).length!==2 || sources[0].split(endpoints).length!==2) {
+      throw Error('Envelope refinement instrumentation drifted');
+    }
+    sources[0] = sources[0].replace(fallback,fallback.replace('return ranges',
+      'Probe.fail("Missing time-local envelope refinement.")')).replace(endpoints,
+      endpoints+'\n        _ = LocalRayFilter.validatedSteps').replace(
+      'private final class LocalRayFilter {', [
+      'private final class LocalRayFilter {',
+      '    static let validatedSteps: Void = {',
+      '        let digest = Probe.digest(RayWindow.endpoints.withUnsafeBytes { Data($0) })',
+      '        guard digest == "1065c22709b7b617e035baeb943976086e8e05e89f187a2f92e574adfb77f403"',
+      '        else { Probe.fail("March endpoints changed.") }',
+      '    }()'
+    ].join('\n'));
     const cells = reuse(read,once);
     sources.push(read('Demo/Benchmark/EngineSweep.swift'),cells);
   }

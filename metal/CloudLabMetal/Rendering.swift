@@ -104,7 +104,7 @@ extension Resources {
         let target = images[frame.writeIndex]
         // A bounded draw can follow a field edit made during a diagnostic,
         // still, or out-of-box view. Never use an earlier field's prefix.
-        let ranges = try? programs.envelope?.bins.encode(on:command,args:args,field:field,
+        let ranges = try? programs.envelope?.bins.encode(on:command,args:args,field:field,cells:cells,
                                                         rebuild:frame.fieldDirty || !envelopeCurrent)
         let render = try encoder(command,target)
         render.label = "Trace + construction"

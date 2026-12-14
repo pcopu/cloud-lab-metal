@@ -542,3 +542,23 @@ Entry p95 was 13.77/13.69 ms. Tight p95 was 13.44/13.50 ms and its
 raw ratios were 1.725×/1.728×. These are serial screen measurements,
 not display cadence or evidence of full-history parity.
 Executable SHA-256: `00eaf94f6ad9ade57a29e997286625531cec7d13dc821a56ab29742bd188b975`.
+
+### Full frame and history audit before integration
+
+The separate audit at `1f247c2` replayed the same 193 draws for each arm:
+145 active, 48 intentional fallbacks. Each buffer contained 125,515,131
+pixels across the sequence. The control hashes agreed across all five
+runs. These are correctness captures, not timed draws.
+
+| Arm | Changed final pixels | Maximum final RGBA | Changed history pixels | Maximum history RGBA |
+|---|---:|---|---:|---|
+| Prefix | 0 | 0,0,0,0 | 0 | 0,0,0,0 |
+| Trim | 0 | 0,0,0,0 | 0 | 0,0,0,0 |
+| Entry | 0 | 0,0,0,0 | 0 | 0,0,0,0 |
+| Tight | 45,644 | 3,3,2,0 | 54,119 | 4,4,2,4 |
+| Fused | 49,407 | 3,3,2,0 | 58,704 | 4,4,2,4 |
+
+Both non-exact arms affected 146 frames, including history carried into
+a later draw. Entry is the fastest exact combination in the preceding
+screen. Tight and Fused remain research controls only.
+Executable SHA-256: `b174ca67b37cc08a1f21f48b568df509dd5fa5559d287106a72f67b87ee18d67`.

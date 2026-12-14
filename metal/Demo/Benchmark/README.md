@@ -280,9 +280,20 @@ runs in all uncertain cases. Nonstandard textures use the ordinary
 unbounded flight. Pass `--share-noise` as the third assembly argument to
 reuse a local sibling fixture in place as described below.
 
+The shipping refinement uses one more SIMD group per 16×16 tile. Each
+lane checks two steps against the current flow and the measured gradient
+bounds of the pinned noise volume. A 129-value table only bounds the
+search; the fragment still computes the original positions. Unexamined
+steps and bands with uncertain trigonometric bounds survive. The fragment
+peels the empty near span, then enters the original march without testing
+the near limit on every remaining iteration. If the extra pipeline or
+scratch buffer is unavailable, the broad interval remains usable. The
+benchmark fails on such a fallback, including during its correctness sweep.
+
 To inspect earlier recordings use `--bounded` for the original tile
-bounds at `4436a01`, or `--saturated` for the first dependent-read
-shortcut at `015526e`. These replace `--engine` in the flight **reader**
+bounds at `4436a01`, `--saturated` for the first dependent-read
+shortcut at `015526e`, or `--occupied` for the support-box pass at
+`0e5c922`. These replace `--engine` in the flight **reader**
 and are appended to the sweep reader. The readers require the corresponding
 shader identity; they are not staging flags.
 
