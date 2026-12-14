@@ -20,12 +20,31 @@ Use a fresh directory and the current macOS SDK:
 
 ```sh
 node metal/Demo/Download/stage.mjs .parity/client
+node metal/Demo/Download/audit.mjs .parity/client --source
 mkdir .parity/client/modules
 bash .parity/client/build.sh "$PWD/.parity/client/modules"
+node metal/Demo/Download/audit.mjs .parity/client --app
 ".parity/client/Cloud Lab.app/Contents/MacOS/CloudLab" --verify "$PWD"
 ```
 
 The build itself reads only this project's Swift sources, offline translation adapter and plist. It can run without the pinned reference. The last command separately checks a local reference directory and exercises the actual renderer and controls. Running with a missing or invalid directory must return an error, not run a placeholder demo. The output targets the build Mac’s CPU architecture. Before publishing, verify the `arm64` slice with `lipo -archs "Cloud Lab.app/Contents/MacOS/CloudLab"`.
+
+Both audit commands are local and read-only. Run them on the original
+staging folder, not on a signed or stapled copy. They do not launch the
+program. The first checks the exact Swift, plist and build script against
+an independently pinned manifest. A changed viewer requires a new source
+review before updating that pin. The second checks the strict two-file
+bundle, identical plist, thin arm64 macOS 13 executable, embedded local
+translator, and the absence of 17 verbatim fingerprints from reference
+files and generated inputs. Record the reported pre-signing digest.
+
+These are **contamination checks, not proof of provenance**. Fingerprints
+do not cover arbitrary conversions, compiled data, extended attributes or
+extra content in an archive. Audit the build host, binary, archive and final
+signed package separately. If the toolchain changes the expected layout,
+stop and inspect the difference; do not bypass the check. For Mach-O header
+definitions see Apple’s [loader.h](https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o/loader.h)
+and [machine.h](https://github.com/apple-oss-distributions/xnu/blob/main/osfmk/mach/machine.h).
 
 Use a fresh local extraction of the pinned source for a normal first launch, not only the command-line verifier. With no previously saved location, confirm that cancelling the picker quits, an invalid folder cannot start rendering, and choosing the unmodified source opens the actual interactive flight. Quit and open again to check that it revalidates the remembered folder. Repeat these checks on the exact distribution build.
 
