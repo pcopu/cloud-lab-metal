@@ -4,6 +4,12 @@ A native Swift and Metal rewrite of [Lovis Odin’s Cloud Lab](https://github.co
 
 Thanks to Lovis Odin for the original cloud renderer and the visual experience this port follows.
 
+## Performance vs. WebGL 2
+
+On the same **Apple M2** at **1,283 × 779**, the native Metal renderer ran the matched Sun gate flight at **91.28 and 91.69 FPS**, versus **53.76 and 53.95 FPS** in WebKit WebGL 2. That is about **70% more throughput** in both run orders. This is serial offscreen frame timing, not display FPS or a claim for every scene.
+
+A [separate eight-family replay](https://github.com/pcopu/cloud-lab-metal/blob/port/metal/Demo/Benchmark/RESULTS.md#eight-families-against-webgl-2-on-the-same-m2) improved aggregate throughput **33.6% and 50.4%**; the two mirrored families did not beat WebGL consistently. See the [matched Sun gate measurements](https://github.com/pcopu/cloud-lab-metal/blob/port/metal/Demo/Benchmark/RESULTS.md#entry-production-replay-at-715c313) for the full conditions and timings.
+
 ## Run the Mac app
 
 **No signed DMG is published yet.** Build a local app on a Metal-capable Mac with macOS 13+, Xcode or Command Line Tools with Swift 5.9+, Git, and Node.js 20+ with npm.
