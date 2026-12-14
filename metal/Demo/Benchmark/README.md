@@ -879,3 +879,55 @@ not display rates. The checker rejects missing draws, stale or extra
 timing arms, different Metal witnesses and unverified pipeline selections.
 Record the executable hash and machine identity alongside the captures;
 an individual digest is not evidence that two binaries were identical.
+
+## Extended moving coverage: image audit, then Metal timing
+
+The extension lives only in this benchmark. It is not a shipping default.
+This check is **not** a browser comparison or a replacement for the
+124-position Sun gate. It compares the normal inside-Cumulus acceleration
+against the same renderer with an additional conservative ray interval.
+The six non-repeating families can qualify for that interval. The
+mirrored decks, inspection, still, blended, and unsupported views take
+their existing paths. This needs the same verified local fixture as the
+other studies; it launches no browser.
+
+```sh
+node metal/Demo/Benchmark/front-stage.mjs .parity/front-verify
+(
+  set -e
+  cd .parity/front-verify
+  mkdir cache
+  bash assemble.sh ../local-oracle "$PWD/cache" --share-noise
+  ./Timing audit base > audit-base.json
+  ./Timing audit front > audit-front.json
+)
+node metal/Demo/Benchmark/front-report.mjs .parity/front-verify
+```
+
+Only run the following on a successful audit. Each arm first hashes all
+224 full-size images from the family timeline **and** all 224 history
+buffers before testing 128 additional draws. Those include field changes
+during a fallback, the return to a previously cached formation, extreme
+wind, portrait sizing, history blends, and both sides of eligibility
+boundaries. The report checks independently sealed dispatch, cache, write
+index, and pixel counts, then compares actual uniform and image digests.
+Reject a mismatch; do not average it into a timing score.
+
+```sh
+(
+  set -e
+  cd .parity/front-verify
+  ./Timing timing base > 1-base.json
+  ./Timing timing front > 2-front.json
+  ./Timing timing front > 3-front.json
+  ./Timing timing base > 4-base.json
+)
+node metal/Demo/Benchmark/front-report.mjs .parity/front-verify --timing
+```
+
+The reporting order is the original integer family order, 0 through 7.
+The first of 28 draws for each family measures a cold switch. Exclude
+that and the next three settling draws. The other 24 are twelve moving
+Home draws and twelve guide draws. Use the totals for each of the two
+orders, not a mean of the eight FPS values. A missing pipeline, changed
+witness, or unexpected fallback is a failed run.
