@@ -4,35 +4,70 @@
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { checkout, pinned } from './pin.mjs';
+import { checkout, digest, pinned } from './pin.mjs';
 import { cleanPort } from './provenance.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const groups = ['smoke','cache','inspect','matrix','authored','wisp'];
+const motion = process.argv[2] === '--motion';
+const requested = process.argv[3] || '.parity/moving-inputs';
+if (motion) assert(process.argv.length<=4 && /^\.parity\/[a-zA-Z0-9_-]{1,48}$/.test(requested),
+  'Usage: node metal/tools/check-bindings.mjs --motion [.parity/new-name]');
+const groups = motion ? ['front','routes'] : ['smoke','cache','inspect','matrix','authored','wisp'];
 const inputs = pinned();
-const out = resolve(process.argv[2] || '.parity/bindings');
+const out = motion ? join(checkout,requested) : resolve(process.argv[2] || '.parity/bindings');
 const input = join(out,'native');
 const read = path => JSON.parse(readFileSync(path));
 const tool = name => join(checkout,'metal/tools',name);
 const command = (exe,args) => execFileSync(exe,args,{cwd:checkout,stdio:'inherit'});
 cleanPort();
 mkdirSync(join(checkout,'.parity'),{recursive:true});
-mkdirSync(out);
-command(process.execPath,[tool('native-bundle.mjs'),input,...groups]);
+if (motion) assert.equal(realpathSync(join(checkout,'.parity')),join(realpathSync(checkout),'.parity'));
+mkdirSync(out,{mode:0o700});
+if (motion) {
+  mkdirSync(input);
+  const timeline = {
+    front: ['3d0dd634f1b8d21900688621f4dfa921e90230d0a4f99c319704ca02dd5d4f1f',
+            'f943e0e15e9d2bccd4557dd451f61a78cb905413e135ad0313e9a1b9ac7849f5',352],
+    routes:['84c1ea2c1b9c4692c06ce34d950f43c39a6b76ee0af5a4d460910853b8ea4214',
+            '26b6e6ef415eee45445a01ce1131b4840702bda7e49f2f79a9750126ad7249b1',376]
+  };
+  for (const group of groups) {
+    const target = requested+'-'+group, stage = join(input,group);
+    command(process.execPath,[tool('../Demo/Benchmark/front-local.mjs'),target,
+      ...(group==='routes' ? ['--routes'] : [])]);
+    renameSync(join(checkout,target),stage);
+    const main=readFileSync(join(stage,'Timing.swift'),'utf8').split('@main private struct Run {');
+    assert.equal(main.length,2);
+    const source=join(stage,'Motion.swift'), binary=join(stage,'Bindings');
+    // Preserve declarations after the original CLI, including Playback.
+    writeFileSync(source,main.join('private struct Run {')+'\n'+readFileSync(tool('MotionBindings.swift'),'utf8'),{flag:'wx'});
+    command('swiftc',['-D','COPY_PINNED_NOISE','-parse-as-library','-module-name','CloudLabTiming',
+      join(stage,'Definitions.swift'),source,'-o',binary]);
+    command(binary,[input,group]);
+    const [contract,schedule,count] = timeline[group];
+    assert.equal(digest(readFileSync(join(input,group+'.contract'))),contract);
+    assert.equal(digest(readFileSync(join(input,group+'.schedule'))),schedule);
+    assert.equal(read(join(input,group+'.json')).frames.length,count);
+  }
+} else {
+  command(process.execPath,[tool('native-bundle.mjs'),input,...groups]);
 
-// Link the same files as the offline replay executable. Replace only the
-// validation CLI, retaining the real scene, geometry and frame encoder.
-const main = readFileSync(join(input,'main.swift'),'utf8').split('// Check/main.swift\n');
-assert.equal(main.length,2);
-const file = join(out,'main.swift');
-writeFileSync(file,main[0]+readFileSync(tool('Bindings.swift'),'utf8'),{flag:'wx'});
-const binary = join(out,'Bindings');
-command('swiftc',['-O',file,'-o',binary]);
-command(binary,[out,...groups.map(g=>join(input,g+'.json'))]);
+  // Link the same files as the offline replay executable. Replace only the
+  // validation CLI, retaining the real scene, geometry and frame encoder.
+  const main = readFileSync(join(input,'main.swift'),'utf8').split('// Check/main.swift\n');
+  assert.equal(main.length,2);
+  const file = join(out,'main.swift');
+  writeFileSync(file,main[0]+readFileSync(tool('Bindings.swift'),'utf8'),{flag:'wx'});
+  const binary = join(out,'Bindings');
+  command('swiftc',['-O',file,'-o',binary]);
+  command(binary,[out,...groups.map(g=>join(input,g+'.json'))]);
+}
 
-async function observe(frames) {
+async function observe(request) {
+  // Pass JSON as text: object serialization can turn -0 into +0.
+  const {frames} = JSON.parse(request);
   const lib = await import('/engine/index.mjs');
   const canvas = document.createElement('canvas');
   document.body.replaceChildren(canvas);
@@ -109,9 +144,10 @@ try {
   });
   await page.goto('http://127.0.0.1/');
   for (const group of groups) {
-    const {frames} = read(join(input,group+'.json'));
-    const native = read(join(out,group+'.swift.json'));
-    const observed = await page.evaluate(observe,frames);
+    const request = readFileSync(join(input,group+'.json'),'utf8');
+    const {frames} = JSON.parse(request);
+    const native = read(join(motion ? input : out,group+'.swift.json'));
+    const observed = await page.evaluate(observe,request);
     writeFileSync(join(out,group+'.gl.json'),JSON.stringify(observed)+'\n',{flag:'wx'});
     assert.equal(native.length,frames.length);
     assert.equal(observed.length,frames.length);
@@ -135,6 +171,7 @@ try {
         count++;
       });
     });
+    if (motion) console.log(group+': '+frames.length+' exact moving/control draws');
   }
 } finally { await browser.close(); }
 console.log('Exact argument replay:',count,'draws,',names.size,'distinct slots,',slots,'values,',scalars,'float32 components');

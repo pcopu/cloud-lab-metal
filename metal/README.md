@@ -140,6 +140,27 @@ Unpacking and comparison default to the current clean revision. To verify an old
 
 With Swift and the Chromium prerequisites installed, run `node metal/tools/check-bindings.mjs` from the clean checkout. This compiles the offline source with a read-only validation main and compares its actual float32 argument slots against values returned by WebGL's `getUniform` in all six replay groups. The audit suppresses rasterization, not the reference's uniform calls, and checks the texture-unit numbers. It checks CPU-to-shader values, not hardware execution, texture filtering, or the Metal-computed per-slice coordinates. Those need the GPU captures above.
 
+### Check the moving and authored-flight inputs
+
+From a clean checkout with the same Swift and Chromium prerequisites:
+
+```sh
+node metal/tools/prepare.mjs
+node metal/tools/check-bindings.mjs --motion
+```
+
+This replays 352 Home/Guide and control draws and 376 authored-flight,
+late-playback and control draws. It verifies both packed input contracts,
+both dispatch schedules and every uploaded Float32 word, including the
+sign of zero. The browser receives the original JSON text rather than a
+reserialized JavaScript object. It uploads real uniforms but skips drawing;
+this checks argument packing, not pixels, Metal execution or speed.
+
+The command uses a fresh private `.parity/moving-inputs` directory.
+To rerun, append a new path such as `.parity/motion-2` after `--motion`.
+Do not redistribute its generated files. For complete image comparisons
+and native measurements, see the [moving-family replay](Demo/Benchmark/README.md).
+
 ## Compare all six groups
 
 Put the captures in two roots, each with six folders named `smoke`, `cache`, `inspect`, `matrix`, `authored` and `wisp`. Each folder must be a complete sealed group or a complete set of the reset segments described above. Run:
