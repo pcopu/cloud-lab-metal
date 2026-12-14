@@ -236,3 +236,26 @@ valid denominators for offscreen acceleration claims.
 
 Original timing executable SHA-256: `87a5316281ce776d652b48e247b615979d181b7482c5c5dc36b5a36d219c2397`.
 Current timing executable SHA-256: `6edf6a09899303f220e0ab71ec1afe7cbba9edac65c31484a1383cdcbb546ec2`.
+
+## Occupied-ray screen at 33865ed
+
+On the same M2 and fixed plan, the conservative, single-step bounds
+pipeline (`base`) was the image reference. Each variant was checked on
+all 10,994,027 selected pixels. The independent serial times below show
+both orders, with one process per arm. This exploratory comparison
+does not replace the full production replay or visible measurement.
+
+| Variant | Forward FPS | Reverse FPS | Pixels different from base |
+|---|---:|---:|---:|
+| WebKit (timing only) | 54.05 | 53.18 | Not compared |
+| Base | 73.19 | 73.18 | Reference |
+| Saturation bound (`rim`) | 85.20 | 85.42 | 0 |
+| Interior shafts (`beam`) | 73.29 | 72.27 | 0 |
+| Deferred sky (`sky`) | 73.58 | 73.54 | 147 |
+| Combined (`joint`) | 85.97 | 85.36 | 147 |
+
+The saturated-mask shortcut alone gave the clearest repeatable gain.
+Its p95/p99 was 14.20/15.17 ms forward, 14.20/14.86 ms reverse. All
+sampled witness bytes matched. The deferred sky and combined arms both
+changed final RGB by at most one code value, alpha unchanged.
+Executable SHA-256: `404e227403f9ac9f4e3028de60b5a172e68c23df5deec5cc9d3d654f4fd231e1`.

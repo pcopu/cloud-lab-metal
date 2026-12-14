@@ -1,0 +1,49 @@
+// Modify only the local study build. Bind the dispatch mode at renderer
+// initialization, not per frame: the image comparison owns two instances.
+export function tiles(once) {
+  once('final class EnvelopePrograms {',[
+    'final class EnvelopePrograms {',
+    '    let studyMode = ScreenLog.mode',
+    '    let split: TileTracePass?'
+  ].join('\n'));
+  once('    init(_ lib: MTLLibrary) throws {',[
+    '    init(_ lib: MTLLibrary) throws {',
+    '        if studyMode == "split" {',
+    '            guard let p = TileTracePass(lib) else { Probe.fail("Tile pass unavailable.") }',
+    '            split = p',
+    '        } else { split = nil }'
+  ].join('\n'));
+  once('let w = (Int(size.x)+15)/16, h = (Int(size.y)+15)/16',[
+    'let side = studyMode == "wide" ? 32 : 16',
+    '        let w = (Int(size.x)+side-1)/side, h = (Int(size.y)+side-1)/side'
+  ].join('\n'));
+  const bound='        c.setBytes(&pad,length:MemoryLayout<SIMD4<Float>>.stride,index:3)';
+  once(bound,[bound,
+    '        if studyMode == "tight" || studyMode == "wide" {',
+    '            AnalyticEnvelope.parameters(args).withUnsafeBytes {',
+    '                c.setBytes($0.baseAddress!,length:$0.count,index:4)',
+    '            }',
+    '        }'
+  ].join('\n'));
+  const end='        let render = try encoder(command,target)\n        render.label = "Trace + construction"';
+  once(end,[
+    '        if let bins=programs.envelope?.bins, bins.studyMode == "split" {',
+    '            guard let ranges, let split=bins.split,',
+    '                  split.encode(command,into:target,ranges:ranges,args:args,sampler:sampler,',
+    '                     textures:[cells,form,field,light,images[1-frame.writeIndex]])',
+    '            else { Probe.fail("Tile pass unavailable; refusing fallback.") }',
+    '            try mipmaps(target,command)',
+    '            return true',
+    '        }',
+    end
+  ].join('\n'));
+  const compile='let lib = try? device.makeLibrary(source:code,options:options),';
+  once(compile,'let lib = ScreenLog.library(device,code,options),');
+  once('private enum ScreenLog {',[
+    'private enum ScreenLog {',
+    '    static func library(_ d: MTLDevice,_ s: String,_ o: MTLCompileOptions) -> MTLLibrary? {',
+    '        do { return try d.makeLibrary(source:s,options:o) }',
+    '        catch { Probe.fail(error.localizedDescription) }',
+    '    }'
+  ].join('\n'));
+}

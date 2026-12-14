@@ -4,14 +4,24 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const stamps = {
+const first = {
   base:'0087b265de2e212920f333d288237f9fb70956d6a7796d344d4926264291980e',
   rim:'26da6c72da5cac3675a6737d106d4102bf3b87a33e8f820208a901b651c64c83',
   beam:'adab274517f9745421419f9dda7673391224ff3ff96e83340170d52dbec85de0',
   sky:'49d348d3d7087f4e6356fd2f20243e7f541aee497e06291851b38fda908d5e79',
   joint:'dc1b2430d564b922a0d969dc8b689741c33f8cf003787dfac321090fca68c2f6'
 };
+const second = {
+  base:first.base,
+  slim:'073850b4050a2298ae731ee7bb87ea3cd5deff67e6218e23de111b03cadf63b2',
+  tight:'47e731cdfa76a9fea84d53cbe2ffbbab7625adae17b8c5b756ac3b5d2b09ae59',
+  wide:'c40c648380dcd1795ae81b09aa6fd8285f2e79c38c520ce0f88ce0b7f532aed4',
+  sky:first.sky,
+  split:'0fb70dede53f56144f62bc66639fd306b226ced9e27c8e16a7fcab0943829601'
+};
 const root=process.argv[2];
+assert(process.argv.length===3 || process.argv.length===4&&process.argv[3]==='--tiles');
+const stamps=process.argv[3]==='--tiles'?second:first;
 const plan='d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b';
 function read(name,expected) {
   const data=JSON.parse(readFileSync(join(root,name+'.json')));

@@ -303,3 +303,29 @@ node metal/Demo/Benchmark/screen-report.mjs .parity/study
 Status 2 records a nonzero pixel difference. Keep per-arm image and
 timing results separate and revalidate any promising result on the
 full mixed-state sweep, batch and actual display before adoption.
+
+## Tile-local and analytic interval study
+
+Repeat the isolated study with `--tiles` instead of `--screen`, the two
+loop lists below, and `--tiles` after the directory in the reader command:
+
+```text
+image checks: slim tight wide sky split
+timing: web base slim tight wide sky split split sky wide tight slim base web
+```
+
+The `slim` intervention only tightens the field support from a full to a
+half-texel radius before rounding to enclosing bricks. The `tight` and
+`wide` interventions use signed drift, twist, lift and a bounded residual
+in the occupancy query for 16² and 32² tiles respectively. These changes
+never interpolate a pre-integrated scattering result.
+
+The `split` intervention moves the march and the atmosphere into **two
+draws of one pass**. It passes sum, transmittance and travel as five raw
+32-bit patterns via memoryless integer attachments, following the
+[Apple single-pass framebuffer-fetch approach](https://developer.apple.com/documentation/metal/rendering-a-scene-with-deferred-lighting-in-swift).
+The lens still receives the original single-sample history target.
+The `sky` control moves only the sky calculation, so a compiler scheduling
+change can be distinguished from a tile-memory benefit. All Metal arms
+must load their own pinned pipeline; unsupported attachments and resource
+failures abort instead of reporting a fallback time.
