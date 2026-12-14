@@ -1116,3 +1116,47 @@ Keep the original mixed-family and fixed Sun-gate numbers separate.
 )
 node metal/Demo/Benchmark/front-report.mjs .parity/route-verify --routes --timing
 ```
+
+## One renderer at a time: exact regression on smaller Macs
+
+Use this instead of the two-renderer `regress` mode when memory is tight.
+It runs the **entire ordered 193-draw sequence twice**. The first process
+withholds the optional range pipelines; the second uses normal dispatch.
+Each process has one renderer, one target and a reusable 64-row buffer.
+Do not split the timeline, launch the arms concurrently or combine results
+from different builds. Shader inputs, full resolution and all history
+transitions are unchanged.
+
+After the usual private resource preparation, from the checkout root on a
+Metal Mac:
+
+```sh
+set -eu
+node metal/Demo/Benchmark/front-local.mjs .parity/stream --stream
+(
+  set -C
+  cd .parity/stream
+  bash build-local.sh
+  ./Timing control > control.json
+  ./Timing current > current.json
+)
+binary=$(shasum -a 256 .parity/stream/Timing | awk '{print $1}')
+node metal/Demo/Benchmark/stream-report.mjs .parity/stream "$binary"
+```
+
+The verifier checks the exact binary, adapter manifest, device name, plan,
+pipelines, complete uniform bytes, cache generations, history slot and the
+152 accelerated / 41 fallback decisions. For **each** final and history
+plane it checks SHA-256 over every unpadded RGBA byte, in the same row
+order as `capture`. Any mismatch names the draw and fails the check. A hash
+does not quantify the error; do not interpret mismatches as tolerable
+without a separate pixel comparison. Keep the two JSON files and the
+printed executable hash together.
+
+At 1,283 × 779 the transfer buffer is 344,064 bytes, versus 4,187,904 for a
+full padded plane. Removing the second set of scene, target and history
+textures avoids 28,779,336 logical texture bytes before driver alignment,
+compression and optional range data. These are layout sizes, **not**
+a measured process-memory reduction. `sampledMetalBytes` is the largest
+device allocation reading sampled around draws, not peak RSS. Extra
+readback fences make this an integrity check only, never an FPS test.
