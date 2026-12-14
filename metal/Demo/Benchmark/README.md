@@ -411,3 +411,32 @@ letter, number, underscore or hyphen name (1–64 characters). Both setup
 and the program validate all shared bytes. Symlinks, a mismatched digest,
 or a missing fixture stop the build or replay, without a fallback. Without
 the opt-in argument the timing adapter keeps its own local copy.
+
+## In-flight latency study
+
+Stage and report with `--flow`. The optional read-only noise mode described
+above is available here too.
+
+```text
+image checks: first pair eager pipe ahead beams
+timing order: web base first pair eager pipe ahead beams beams ahead pipe eager pair first base web
+```
+
+These are source-order changes, not a new integration method. Starting
+from the production saturated flight at 015526e:
+
+* **first:** issue the first detail read alongside the field lookup,
+  even if a later branch will ignore it.
+* **pair:** issue advection and the field lookup for two consecutive
+  positions before integrating the first. A second contribution is
+  allowed only after the usual volume, iteration and extinction checks.
+* **eager:** combine the first two probes.
+* **pipe:** carry the next sample instead of duplicating the integration
+  body. The prologue advances the same recurrence up to the first
+  possible contribution. Then each sample prepares one look-ahead.
+* **ahead:** combine that pipeline with early detail reads.
+* **beams:** request unrolling of the fixed air-column loop only.
+
+The compiler can reschedule these operations or increase register pressure.
+Measure the result and reject image regressions; do not infer a speedup
+from the shape of the source.

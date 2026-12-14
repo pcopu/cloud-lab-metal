@@ -58,6 +58,12 @@ export function screen(read, engine, save, mode) {
     code+='\n'+cells+'\n'+read('Demo/Benchmark/SupportEnvelope.swift')
       +'\n'+read('Demo/Benchmark/BoundStudy.swift');
   }
+  if(mode === '--flow') {
+    code = code.replaceAll('MarchStudy.stamps','FlowStudy.stamps')
+      .replaceAll('MarchStudy.adjusted','FlowStudy.adjusted');
+    const cells = reuse(read,once);
+    code+='\n'+cells+'\n'+read('Demo/Benchmark/FlowStudy.swift');
+  }
   save('Timing.swift',code);
   save('Web.js',read('Demo/Benchmark/Web.js'));
 }

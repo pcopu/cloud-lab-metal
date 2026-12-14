@@ -380,3 +380,23 @@ the timing witnesses. Compute was **slower** than raster for this case.
 The best compute layout trailed the current renderer by roughly 1%
 in both orders. It remains a benchmark-only path, not a default.
 Executable SHA-256: `169a862259b6e131d4afaa61d22551fe22807ac1cb7fc4eb25c2e54ac0fdadc3`.
+
+## Occupied-box study at 10f3b06
+
+Each of the five variants matched all 10,994,027 comparison pixels against
+the production control. Single-pixel witnesses for all 124 timed frames
+also matched. FPS is the reciprocal of mean hot wall time, not display rate.
+
+| Arm | Forward FPS | Reverse FPS |
+|---|---:|---:|
+| WebKit | 53.63 | 54.05 |
+| Production control | 85.58 | 85.17 |
+| Clip | 86.58 | 86.54 |
+| Threshold | 86.79 | 86.80 |
+| Footprint | 86.87 | 86.12 |
+| Both | 87.51 | 87.82 |
+| Joined | 88.78 | 88.44 |
+
+The joined arm reached 1.656× and 1.636× the matched browser throughput,
+with p95 of 13.91 and 13.90 ms. This is an isolated study, not a release test.
+Executable SHA-256: `4b8315e307cb1433bf4e0a9e479fde083378648346ff6e89abb4cf13243c2a5c`.
