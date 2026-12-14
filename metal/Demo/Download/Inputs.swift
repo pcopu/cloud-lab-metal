@@ -43,12 +43,7 @@ struct VerifiedInputs {
         guard root.isFileURL, root.host.map({ $0.isEmpty || $0 == "localhost" }) ?? true,
               !root.path.utf8.contains(0) else { throw InputIssue("Choose a local folder.") }
         let flags = O_DIRECTORY | O_RDONLY | O_NOFOLLOW | O_CLOEXEC
-        #if os(macOS)
-        let top = open(root.path, flags | O_NOFOLLOW_ANY)
-        #else
-        let top = open(root.path, flags)
-        #endif
-        guard top >= 0 else { throw InputIssue("Choose a readable folder, not a link.") }
+        let top = try Self.openFolder(root.path,flags)
         defer { close(top) }
         try Self.local(top)
         var accepted: [String:Data] = [:]
@@ -70,6 +65,33 @@ struct VerifiedInputs {
         }
         guard accepted.count == Self.expected.count else { throw InputIssue("Incomplete local reference.") }
         data = accepted
+    }
+
+    // Use directory descriptors throughout. Applying O_NOFOLLOW to each
+    // component rejects ancestor links without depending on Darwin's
+    // whole-path-specific flag. Never canonicalize through a symlink.
+    private static func openFolder(_ path: String,_ flags: Int32) throws -> Int32 {
+        let parts = path.split(separator:"/")
+        guard path.hasPrefix("/"), !parts.isEmpty,
+              parts.allSatisfy({ $0 != "." && $0 != ".." }) else {
+            throw InputIssue("Choose a local source folder.")
+        }
+        var parent = open("/",flags)
+        guard parent >= 0 else { throw InputIssue("Could not open the local volume.") }
+        for part in parts {
+            let next = openat(parent,String(part),flags)
+            let failure = errno
+            close(parent)
+            guard next >= 0 else {
+                if failure == ENOENT { throw InputIssue("The selected folder was not found.") }
+                if failure == ELOOP || failure == ENOTDIR {
+                    throw InputIssue("Choose a folder that is not reached through a symbolic link.")
+                }
+                throw InputIssue("Could not open the selected folder (POSIX error \(failure)).")
+            }
+            parent = next
+        }
+        return parent
     }
 
     private static func local(_ fd: Int32) throws {
