@@ -888,8 +888,24 @@ This check is **not** a browser comparison or a replacement for the
 against the same renderer with an additional conservative ray interval.
 The six non-repeating families can qualify for that interval. The
 mirrored decks, inspection, still, blended, and unsupported views take
-their existing paths. This needs the same verified local fixture as the
-other studies; it launches no browser.
+their existing paths.
+
+Two setup choices produce the **same** audit executable inputs. For a
+fresh checkout, run the following at the repo root on a Metal Mac with
+Swift and Node.js. The preparation step checks every resource against the
+pinned oracle. It neither needs an older commit nor creates a browser
+profile. Use a new directory and keep it private: it contains locally
+generated resources, not a distributable bundle.
+
+```sh
+npm ci --prefix metal/tools --ignore-scripts
+node metal/tools/prepare.mjs
+node metal/Demo/Benchmark/front-local.mjs .parity/front-verify
+bash .parity/front-verify/build-local.sh
+```
+
+Alternatively, if you already have the verified local oracle described
+above, use that instead. Do not run both setups in the same directory.
 
 ```sh
 node metal/Demo/Benchmark/front-stage.mjs .parity/front-verify
@@ -898,6 +914,15 @@ node metal/Demo/Benchmark/front-stage.mjs .parity/front-verify
   cd .parity/front-verify
   mkdir cache
   bash assemble.sh ../local-oracle "$PWD/cache" --share-noise
+)
+```
+
+Then run the image audit with either setup:
+
+```sh
+(
+  set -e
+  cd .parity/front-verify
   ./Timing audit base > audit-base.json
   ./Timing audit front > audit-front.json
 )

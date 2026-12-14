@@ -1,0 +1,74 @@
+// Prepare this Metal-only study from a local checkout, not an old oracle.
+// Never include the resulting folder in a source archive or test handoff.
+import { strict as assert } from 'node:assert';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { checkout, digest } from '../../tools/pin.mjs';
+
+const target = process.argv[2];
+assert(process.argv.length === 3 && /^\.parity\/[a-zA-Z0-9_-]{1,64}$/.test(target),
+  'Specify a new private output, e.g. .parity/front-local');
+const root = realpathSync(checkout);
+assert.equal(realpathSync('.'),root,'Run from the checkout root');
+const parent = join(root,'.parity');
+const dir = resolve(root,target);
+if (existsSync(parent)) {
+  assert(lstatSync(parent).isDirectory() && realpathSync(parent) === parent);
+} else {
+  mkdirSync(parent,{mode:0o700});
+}
+assert(!existsSync(dir),'Choose an unused output directory');
+
+function checked(file) {
+  const path = join(root,'metal',file);
+  const info = lstatSync(path);
+  assert(info.isFile() && info.size <= 4_000_000 && realpathSync(path) === path,
+    'Unexpected generated input: '+file);
+  return readFileSync(path);
+}
+
+// Concatenate exactly the checked definitions used by the offline harness.
+// The render code is unchanged: no imported Swift package or browser needed.
+const names = ['CloudLabMetal/Generated/Catalog.swift',
+  'CloudLabMetal/Generated/Recipes.swift','CloudLabMetal/Generated/ShaderABI.swift',
+  'Flight/Generated/Paths.swift'];
+const definitions = names.map(file =>
+  '// '+file+'\n'+checked(file).toString('utf8').replace('import CloudLabMetal','')+'\n').join('');
+const resources = 'CloudLabMetal/Generated/Resources/';
+const files = [
+  ['Definitions.swift',definitions,'7c4cbd77289081a5498284d81e38338d7365827d894863a8f0beef0d411e6371'],
+  ['Resources/cells.dat',checked(resources+'cells.dat'),'1f62e8a3113dd96e9e565e914339633fea536b6f9561971172fab699b1928daf'],
+  ['Resources/CloudLab.metal.txt',checked(resources+'CloudLab.metal.txt'),
+    '3ceead6c2bfff3d0acb057b106c7824891f3a8a50d3ff85cf50d3c1b1c6f8361']
+];
+for (const [name,bytes,pin] of files) {
+  assert.equal(digest(bytes),pin,'Unexpected local resource: '+name);
+}
+
+// The source-only and local builds must agree on the complete original
+// study input. Only after that check may we add the local private resources.
+mkdirSync(dir,{mode:0o700});
+await import('./front-stage.mjs');
+assert.equal(digest(readFileSync(join(dir,'SHA256SUMS'))),
+  'd8cda3d91be5814451a2e3c2bc2f60968eb6dd94317a0b7f4057c457de26c810');
+const assembly = readFileSync(join(dir,'assemble.sh'),'utf8');
+assert.equal(digest(assembly),'d25e57b4167825d89a141a5e53860e1db7cd1571bac2d503d5d0c404a93b151e');
+const compiler = assembly.indexOf('xcrun --sdk macosx swiftc');
+assert(compiler > 0);
+const script = [
+  '#!/bin/bash',
+  'set -euo pipefail',
+  'cd "$(dirname "$0")"',
+  'shasum -a 256 -c SHA256SUMS',
+  'shasum -a 256 -c LOCAL_SHA256SUMS',
+  'cache="$PWD/cache"',
+  'mkdir "$cache"',
+  'mode=COPY_PINNED_NOISE',
+  assembly.slice(compiler)
+].join('\n');
+const put = (name,bytes) => writeFileSync(join(dir,name),bytes,{flag:'wx',mode:0o600});
+mkdirSync(join(dir,'Resources'),{mode:0o700});
+for (const [name,bytes] of files) put(name,bytes);
+put('LOCAL_SHA256SUMS',files.map(([name,,pin]) => pin+'  '+name+'\n').join(''));
+put('build-local.sh',script);
+console.log('Ready for local build only:',target);
