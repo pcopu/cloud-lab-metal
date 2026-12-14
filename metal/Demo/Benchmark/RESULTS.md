@@ -885,3 +885,30 @@ All three remaining long gaps were 33.33 ms. The adjacent commands took
 14.51–15.33 ms of GPU time. This does not establish why a display deadline
 was missed: command start, queueing and compositing still matter. No
 physical camera timing is inferred from the WebKit callback series.
+
+## Low-memory subcell screen
+
+**Keep Entry.** On the M2, neither candidate improved the complete
+108-frame sequence in both run orders. These are Metal-only serial
+measurements: there is no paired WebKit run or new browser speedup.
+
+The [subcell study](README.md#low-memory-subcell-study) built a packed
+2,867,200-byte occupancy buffer three times in each candidate run, once
+per field generation. The 11-image admission check matched all 10,994,027
+pixels of final and history on Wide and Bits. Gap changed **both**
+digests on 10 of 11 images and was not timed. Each of the six timed
+processes selected its intended pipeline 124 times. All RGB witnesses
+matched, including startup and warm-up.
+
+| Path | Whole FPS | Approach FPS | Interior FPS | Departure FPS | p95 ms | p99 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Entry | 91.73 / 90.97 | 91.87 / 91.81 | 75.27 / 74.18 | 117.16 / 116.23 | 13.64 / 13.95 | 14.07 / 13.99 |
+| Wide | 91.10 / 91.18 | 90.31 / 90.81 | 75.14 / 75.05 | 116.96 / 116.77 | 13.93 / 13.93 | 14.12 / 14.02 |
+| Bits | 91.48 / 91.57 | 89.68 / 89.94 | 76.64 / 76.73 | 116.34 / 116.14 | 13.56 / 13.63 | 14.70 / 13.80 |
+
+Values are forward / reverse. Bits improved the interior by 1.82% /
+3.44% but slowed the approach by 2.38% / 2.04%. The full-sequence
+changes were −0.27% / +0.66%. First draws (excluded from the warm
+score) took 49.09 / 37.76 ms for Entry, 42.43 / 38.62 ms for Wide and
+43.81 / 40.03 ms for Bits. No live presentation timing is implied.
+Executable SHA-256: `1e13984e2bbe2b0a66ccbea2c7e1931ed839e867e88f39ae0cdd33fae0696af7`.

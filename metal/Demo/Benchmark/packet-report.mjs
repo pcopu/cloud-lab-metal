@@ -88,7 +88,13 @@ if (mode !== '--admit') {
     const hot = r.records.slice(16);
     const times = hot.map(q => q.wall).sort((a,b) => a-b);
     const p = n => times[Math.ceil(times.length*n)-1];
-    return {arm, fps:1000/mean(times), wallMs:mean(times),
+    const shots = ['approach','interior','departure'].map((name,j) => {
+      // Keep chronological order. The quantile copy above is sorted.
+      const rows = hot.slice(j*36,(j+1)*36);
+      return {name, fps:1000/mean(rows.map(q => q.wall)),
+              gpuMs:web ? null : mean(rows.map(q => q.gpu))};
+    });
+    return {arm, shots, fps:1000/mean(times), wallMs:mean(times),
             gpuMs:web ? null : mean(hot.map(q => q.gpu)),
             p50Ms:p(.50), p95Ms:p(.95), p99Ms:p(.99),
             coldMs:r.records.slice(0,4).map(q => q.wall)};
