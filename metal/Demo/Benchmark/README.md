@@ -95,6 +95,13 @@ node metal/Demo/Benchmark/realtime-stage.mjs .parity/live
 node metal/Demo/Benchmark/realtime.mjs .parity/live
 ```
 
+To avoid a second local 3,538,944-byte noise file, append
+`--share-noise` to **both** the staging and assembly commands above.
+The same checked sibling oracle is then used by both native binaries and
+the browser. No engine state or resources are shared across processes.
+The read-only sibling path, length and SHA-256 checks run outside the
+timed region. Omit the flag for the original copy-based harness.
+
 Each window runs for eight seconds plus startup and display drain. The
 first second includes the cold draw. Seconds 1–6 measure uninterrupted
 motion. The seed changes at second 6 and light elevation at second 7, on
