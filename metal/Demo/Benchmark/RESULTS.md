@@ -442,3 +442,31 @@ Serial Metal p50/p95/p99 was 11.79/13.87/14.26 ms forward and
 11.48/13.88/14.31 ms reverse. WebKit was 18/22/23 ms in both orders.
 Neither method reached 2×. These are not visible presentation rates.
 Executable SHA-256: `0a6b3d479491053aba4d38e0ea28f1732a5d78b58db1a87690f91e06109b53a9`.
+
+## Packed occupancy and dependent-read study at b95062f
+
+All seven candidates produced 11/11 byte-identical images against
+0e5c922 (10,994,027 pixels each), and every timed witness matched.
+Serial FPS includes all seven mask regenerations in the measured flight.
+
+| Path | Forward | Reverse |
+|---|---:|---:|
+| WebKit | 53.73 | 53.63 |
+| Production | 88.23 | 87.89 |
+| Cached | 82.03 | 82.39 |
+| Direct | 81.24 | 83.63 |
+| Uniform | 82.32 | 81.94 |
+| Compact | 82.81 | 82.79 |
+| Schedule | 88.47 | 88.98 |
+| Proof | 88.61 | 88.50 |
+| Selective | 88.38 | 87.76 |
+
+The mask rebuilds at full-plan indices 0, 1 and 3 during startup, then
+35, 52, 56, 75, 88, 100 and 118. For Cached, the latter seven averaged
+12.37/12.20 ms (forward/reverse) vs 11.43/11.16 ms for Production at
+the same positions. Even the other 101 hot frames were slower:
+12.18/12.13 vs 11.33/11.39 ms. First cold frames (excluded from the
+score) were 31.80/46.55 vs 43.61/38.51 ms. This is a frame comparison,
+not an isolated measurement of build time. No new default: even the
+best average differences on the unmasked arms are too small here.
+Executable SHA-256: `fb5c6cdf1f67e650ab5229dcee01f5999b532ab401840f8ce5b856d1eed0a4fc`.

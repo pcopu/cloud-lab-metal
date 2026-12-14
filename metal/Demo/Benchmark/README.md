@@ -490,3 +490,28 @@ The report requires exactly 10 masks for 124 draws or eight masks for
 and shader time (scaled by the speed control). Moving only the light
 does not change the mask. Controls and unrelated variants may not
 generate or use a mask. All results include the cost of each regeneration.
+
+## March-phase and invariant study
+
+Pass `--phase` to stage and screen-report. Baseline: 0e5c922; all arms
+require its original inside-box and camera/coordinate guards. The
+optional assembly argument `--share-noise` only reuses the verified
+read-only noise bytes, not a previous render.
+
+```text
+image checks: prefix range stride hot shape clock fused
+timing order: web base prefix range stride hot shape clock fused fused clock shape hot stride range prefix base web
+```
+
+* **prefix** advances the original scalar recurrence inside the same
+  shader until the first potentially occupied sample. No cross-stage
+  distance table. The surviving loop does not need another near check
+  since step and distance are nondecreasing and jitter is nonnegative.
+* **range, stride** separate a near loop from a far loop at the end of
+  near wetness or the step ramp. No reordered updates or reset counter.
+  **hot** combines prefix peeling with the larger of these thresholds.
+* **shape** exposes the already-guarded constants for the box center
+  and size. **clock** reuses four scalar time functions in both loops.
+  **fused** combines hot, shape and clock. No scene values or precomputed
+  light paths come from the benchmark; image validation still precedes
+  any performance comparison.

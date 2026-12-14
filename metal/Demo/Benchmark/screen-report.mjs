@@ -64,9 +64,19 @@ const atlas = {
   proof:'bd6fe63a5e5f313886630adf20d3f40ab9340b17d77a39e3915e54aad7d167e5',
   selective:'570a359dcab6c775cc51a18e6a6aee1d89b9061f8d554443ff730406da71cf38'
 };
+const phase = {
+  base:atlas.base,
+  prefix:'c05617c1bee33acba7c250e0c0472652397dfbc4d73662384333f53e10408f0b',
+  range:'b1c60dc77a3ff14a1f8a69412435113be729928c12a81f1aa2d2d254f60943ef',
+  stride:'3509a30eaefa66b2cb132258f53cd9963cb0c8bf3e65a36b69a8f1a34d9950ef',
+  hot:'e4cd0815933b5a84e6141e98a20398918ddd9cbe00555282922b96a52b85a750',
+  shape:'3826ad9c63f17b9c0b56cc7aea4c59132d0ed349956612f874c4fd91f4438c20',
+  clock:'9631f195007f8785edcd13afeb3f091290284af3924edf86e9f98e35cd7fca8e',
+  fused:'45cc000403b232db7ab66509a6278978590232a77045884534cfd5b4133a89d1'
+};
 const root=process.argv[2];
-assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion','--grid','--bounds','--flow','--atlas'].includes(process.argv[3]));
-const stamps=({'--atlas':atlas,'--flow':flow,'--bounds':bounds,'--grid':grids,'--fusion':combined,'--tiles':second})[process.argv[3]]??first;
+assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase'].includes(process.argv[3]));
+const stamps=({'--phase':phase,'--atlas':atlas,'--flow':flow,'--bounds':bounds,'--grid':grids,'--fusion':combined,'--tiles':second})[process.argv[3]]??first;
 const plan='d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b';
 function read(name,expected) {
   const data=JSON.parse(readFileSync(join(root,name+'.json')));

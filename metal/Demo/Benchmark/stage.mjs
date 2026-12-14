@@ -8,7 +8,7 @@ import { checkout, digest } from '../../tools/pin.mjs';
 
 const target = process.argv[2] ?? '.parity/timing';
 const flags = process.argv.slice(3);
-if (flags.length>1 || flags.some(arg=>!['--display','--stages','--flight','--envelope','--near','--engine','--screen','--tiles','--fusion','--grid','--bounds','--flow','--atlas'].includes(arg))) throw Error('Choose at most one timing mode');
+if (flags.length>1 || flags.some(arg=>!['--display','--stages','--flight','--envelope','--near','--engine','--screen','--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase'].includes(arg))) throw Error('Choose at most one timing mode');
 mkdirSync(target,{recursive:true});
 const output = [];
 function save(name,data) {
@@ -26,7 +26,7 @@ function at(pin,name) {
   return execFileSync('git',['show',pin+':metal/'+name],{cwd:checkout,encoding:'utf8'});
 }
 function read(name) {
-  if (flags.includes('--atlas') && name==='CloudLabMetal/TraceEnvelope.swift') return at(atlasPin,name);
+  if (['--atlas','--phase'].includes(flags[0]) && name==='CloudLabMetal/TraceEnvelope.swift') return at(atlasPin,name);
   if(name==='CloudLabMetal/TraceEnvelope.swift' && !flags.includes('--engine')) return at(boundsPin,name);
   return readFileSync(checkout+'metal/'+name,'utf8');
 }
@@ -37,9 +37,9 @@ function once(text,pattern,patch) {
 // Historical cost/dispatch experiments use the single-step Metal control,
 // not a newer production shader silently substituted into the baseline.
 function control(name) {
-  if(flags.includes('--atlas')) return at(atlasPin,name+'.swift');
+  if(['--atlas','--phase'].includes(flags[0])) return at(atlasPin,name+'.swift');
   if(flags.includes('--engine')) return read(name+'.swift');
-  return at(flags.some(f=>['--screen','--tiles','--fusion','--grid','--bounds','--flow','--atlas'].includes(f)) ? boundsPin : singlePin,name+'.swift');
+  return at(flags.some(f=>['--screen','--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase'].includes(f)) ? boundsPin : singlePin,name+'.swift');
 }
 const engine = parts.map(name=>control(name).replace(/^import CloudLabMetal[ \t]*$/gm,'')).join('\n');
 // Reuse the shipped shape builder only for the installed-app comparison.
@@ -74,7 +74,7 @@ const trial = {'--flight':'pair','--envelope':'envelope','--near':'near','--engi
 if (trial) {
   const { flightTrial } = await import('./flight-stage.mjs');
   flightTrial(read,paired,save,trial);
-} else if (['--screen','--tiles','--fusion','--grid','--bounds','--flow','--atlas'].includes(flags[0])) {
+} else if (['--screen','--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase'].includes(flags[0])) {
   const { screen } = await import('./screen-stage.mjs');
   screen(read,paired,save,flags[0]);
 } else if (flags.includes('--display')) {
@@ -90,7 +90,7 @@ if (trial) {
   save('Web.js',read('Demo/Benchmark/Web.js'));
 }
 let assembly = read('Demo/Benchmark/assemble.sh');
-if(flags.includes('--engine') || flags.includes('--bounds') || flags.includes('--flow') || flags.includes('--atlas')) {
+if(flags.includes('--engine') || flags.includes('--bounds') || flags.includes('--flow') || ['--atlas','--phase'].includes(flags[0])) {
   const { sharedAssembly } = await import('./share-stage.mjs');
   assembly = sharedAssembly(assembly);
 }

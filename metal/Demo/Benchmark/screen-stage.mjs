@@ -10,7 +10,7 @@ export function screen(read, engine, save, mode) {
     if(code.split(from).length!==2) throw Error('Study source changed: '+from);
     code=code.replace(from,()=>to);
   }
-  const baseline = mode === '--atlas' ? 'SaturatedEnvelope' : 'TraceEnvelope';
+  const baseline = ['--atlas','--phase'].includes(mode) ? 'SaturatedEnvelope' : 'TraceEnvelope';
   once('let code = '+baseline+'.source(flight,digest:digest),',
        'let envelope = '+baseline+'.source(flight,digest:digest),\n              let code = ScreenLog.compileInput(envelope),');
   once('        usedEnvelope = accelerated',[
@@ -75,6 +75,14 @@ export function screen(read, engine, save, mode) {
     code+='\n'+cells;
     for (const file of ['PackedAtlas','BoundaryProof','AtlasStudy'])
       code+='\n'+read('Demo/Benchmark/'+file+'.swift');
+  }
+  if(mode === '--phase') {
+    code = code.replaceAll('MarchStudy.stamps','PhaseStudy.stamps')
+      .replaceAll('MarchStudy.adjusted','PhaseStudy.adjusted');
+    once('guard Probe.digest(Data(s.utf8)) == TraceEnvelope.output,',
+         'guard Probe.digest(Data(s.utf8)) == SaturatedEnvelope.output,');
+    const cells = reuse(read,once);
+    code+='\n'+cells+'\n'+read('Demo/Benchmark/PhaseStudy.swift');
   }
   save('Timing.swift',code);
   save('Web.js',read('Demo/Benchmark/Web.js'));
