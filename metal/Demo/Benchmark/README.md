@@ -101,9 +101,21 @@ pipeline really ran. The older build has no specialization; on hardware
 where the optional pipeline failed to build, the new renderer still uses
 the generic path.
 
-The report counts both complete within-phase intervals and actual signals in
-the five-second wall window. A long gap crossing a phase boundary is visible
-in `longestSilence`; `inWindowFPS` divides observed signals by the entire
+The steady window is **[1 s, 6 s)** from the first callback. Only pairs of
+consecutive positive Metal presentation timestamps with **both** endpoints
+inside that window contribute to steady p50, p95, p99 and stall counts.
+`crossings` lists the full gaps that straddle the start or end, without
+folding them into those percentiles. A dropped drawable has no presentation
+timestamp. In WebKit the signal is callback entry, a proxy, not scanout or
+the requested animation timestamp. The latter remains in the clock trace.
+
+`byCallbackStart` keeps the alternate bin for work attribution. CPU, GPU,
+acquisition, drop and busy counts are grouped by callback start. The older
+arm measures drawable acquisition plus allocation of its separate present
+command buffer. The newer arm measures `nextDrawable()` alone.
+
+A long gap crossing a phase boundary is visible in `longestSilence`;
+`inWindowFPS` divides observed signals by the entire
 window, even if a phase never got its second sample. For WebKit, that is a
 callback entry rate. If a transition or steady window is unmeasurable the
 report preserves the partial observations, marks the missing phases, and

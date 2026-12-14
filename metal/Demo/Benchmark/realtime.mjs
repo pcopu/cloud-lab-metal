@@ -59,7 +59,9 @@ export function summarize(run) {
   assert(finite(run.ready) && run.ready>=0 && run.ended>=stop);
   assert.equal(run.signal,web?'requestAnimationFrame':'presentedTime');
   const displayed = v=>v.outcome===(web?'callback':'presented');
-  const stamp = v=>web ? v.clock : v.present;
+  // Animation timestamps describe the requested phase, not when JS ran.
+  // The only comparable browser observation here is the actual callback entry.
+  const stamp = v=>web ? v.wall : v.present;
   const valid = web ? ['callback'] : ['busy','drawable','dropped','presented'];
   for(const v of rows) {
     assert(valid.includes(v.outcome));
@@ -81,35 +83,51 @@ export function summarize(run) {
     assert(!web && Number.isInteger(specialized) && specialized>=0 && specialized<=submits);
     if(run.source==='Before') assert.equal(specialized,0);
   }
+  const delivered = rows.filter(displayed);
+  const elapsed = v=>stamp(v)-first;
+  assert(delivered.every((v,i)=>!i||elapsed(v)>=elapsed(delivered[i-1])),
+    'Non-monotonic delivery timestamps');
   function range(from,to) {
+    // Keep operations attributed to the tick that submitted them, including
+    // skipped ticks. Do not substitute this bin for observed presentation.
     const scheduled = rows.filter(v=>v.wall-first>=from && v.wall-first<to);
-    const seen = scheduled.filter(displayed);
-    // Admitting only finished pairs can erase an entire five-second stall.
-    // Clip silent spans to the actual wall window, including both endpoints.
-    const delivered = rows.filter(displayed).map(v=>(web?v.wall:v.present)-first)
-      .filter(ms=>ms>=from && ms<to);
-    const spans = delta([from,...delivered,to],(a,b)=>a-b);
-    assert(spans.every(t=>t>=0));
-    const intervals = delta(seen,(a,b)=>stamp(a)-stamp(b));
+    const byStart = scheduled.filter(displayed);
+    const arrivals = delivered.filter(v=>elapsed(v)>=from && elapsed(v)<to);
+    const crossings = [];
+    for(let i=1;i<delivered.length;i++) {
+      const start = elapsed(delivered[i-1]), end = elapsed(delivered[i]);
+      const edges = [from,to].filter(t=>start<t && end>=t);
+      if(edges.length) crossings.push({start,end,gap:end-start,edges});
+    }
+    // Gaps for timing statistics need BOTH endpoints in this half-open
+    // window. Keep a full crossing gap separately, and include its overlap
+    // in longestSilence even if the window received fewer than two frames.
+    const spans = delta([from,...arrivals.map(elapsed),to],(a,b)=>a-b);
+    const intervals = delta(arrivals,(a,b)=>stamp(a)-stamp(b));
     const interval = stats(intervals);
     const count = name=>scheduled.filter(v=>v.outcome===name).length;
     const lost = rate=>intervals.reduce((n,t)=>n+Math.max(0,Math.round(t*rate/1000)-1),0);
     const numeric = key=>stats(scheduled.map(v=>v[key]).filter(v=>v!==undefined));
     const distance = (a,b)=>Math.hypot(...a.pose.position.map((p,i)=>p-b.pose.position[i]));
-    const gap = delta(seen,(a,b)=>(a.time-b.time)*1000);
-    return {ticks:scheduled.length,observed:seen.length,
-      inWindow:delivered.length,inWindowFPS:delivered.length*1000/(to-from),
+    const gap = delta(arrivals,(a,b)=>(a.time-b.time)*1000);
+    const byStartIntervals = delta(byStart,(a,b)=>stamp(a)-stamp(b));
+    return {ticks:scheduled.length,observed:byStart.length,
+      byCallbackStart:{interval:stats(byStartIntervals),
+        stallsOver50ms:byStartIntervals.filter(t=>t>50).length,
+        stallsOver100ms:byStartIntervals.filter(t=>t>100).length,
+        requestedClock:web?stats(delta(byStart,(a,b)=>a.clock-b.clock)):null},
+      inWindow:arrivals.length,inWindowFPS:arrivals.length*1000/(to-from),crossings,
       longestSilence:Math.max(...spans),silentSpansOver50ms:spans.filter(t=>t>50).length,
       busy:web?null:count('busy'),noDrawable:web?null:count('drawable'),dropped:web?null:count('dropped'),
       clockClamps:delta(scheduled,(a,b)=>a.clock-b.clock).filter(v=>v>100).length,
       callbackGap:stats(delta(scheduled,(a,b)=>a.wall-b.wall)),interval,
       fps:interval?.mean?1000/interval.mean:null,medianFPS:interval?.p50?1000/interval.p50:null,
       stallsOver50ms:intervals.filter(t=>t>50).length,stallsOver100ms:intervals.filter(t=>t>100).length,
-      estimatedMissed60Hz:lost(60),estimatedMissedAtMaximum:lost(run.nominalHz),
-      cameraStepMS:stats(gap),cameraStepKM:stats(delta(seen,distance)),
+      estimatedMissed60Hz:lost(60),estimatedMissedAtMaximum:run.nominalHz>0?lost(run.nominalHz):null,
+      cameraStepMS:stats(gap),cameraStepKM:stats(delta(arrivals,distance)),
       cameraVsSignalMS:stats(gap.map((t,i)=>Math.abs(t-intervals[i]))),
       submit:numeric('submit'),acquire:numeric('acquire'),gpu:numeric('gpu'),
-      presentLatency:web?null:stats(seen.map(v=>v.present-v.wall))};
+      presentLatency:web?null:stats(byStart.map(v=>v.present-v.wall))};
   }
   function transition(at,until) {
     const inWindow = v=>v.wall-first>=at && v.wall-first<until;
@@ -123,9 +141,10 @@ export function summarize(run) {
       presentAfter:web?null:delivery.present-first-at,nextCallbackAfter:web&&next?next.wall-first-at:null,
       submit:delivery.submit,gpu:delivery.gpu??null,
       arrivalGap:previous?stamp(delivery)-stamp(previous):null,
-      nextGap:next&&web?next.clock-delivery.clock:null};
+      nextGap:next&&web?next.wall-delivery.wall:null};
   }
-  return {signal:run.signal,device:run.device,source:run.source,engine:run.engine,setup:run.ready,
+  return {signal:run.signal,timingBasis:web?'callback entry (proxy)':'actual drawable presentation',
+    device:run.device,source:run.source,engine:run.engine,setup:run.ready,
     submits,specialized,cameraMaxError,elapsed:run.ended,simulated:rows.at(-1).time*1000,
     deadlineOverrun:run.ended-stop,lastCallbackGap:run.ended-(rows.at(-1).wall-first),
     first:transition(0,warmup),steady:range(warmup,seedAt),
