@@ -42,6 +42,15 @@ for (const [i,r] of expected.records.entries()) {
     row.max=row.max.map((value,k)=>Math.max(value,errors[k]));
   }
 }
+
+// A failed image gate is not an incomplete performance run. Report its
+// own evidence without fabricating zero timings or relaxing the reader.
+if (process.argv[3]==='--pixels-only') {
+  const exact=families.every(f=>!(f.final||f.history));
+  const images=families.map(({kind,pixels,final,history,max})=>({kind,pixels,final,history,max}));
+  console.log(JSON.stringify({device,plan,contract,images,exact,timed:false},null,2));
+  process.exitCode=exact?0:2;
+} else {
 function describe(group) {
   const warm=group.slice(4);
   const sorted=warm.map(a=>a.wall).sort((a,b)=>a-b);
@@ -85,3 +94,4 @@ for (const [i,arm] of order.entries()) {
 const exact=families.every(f=>!(f.final||f.history||f.witnessDeltas));
 console.log(JSON.stringify({device,plan,contract,setup,families,exact},null,2));
 if(!exact) process.exitCode=2;
+}

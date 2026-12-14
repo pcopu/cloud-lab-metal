@@ -791,3 +791,7 @@ across all seven reports. Each variant must actually dispatch on all
 196 eligible timed draws. Non-identical images or witnesses produce exit
 status 2; assertion failures mean invalid evidence. Treat any advantage
 by family, not as a replacement for the Sun gate or presentation test.
+
+To run only the family image gate, stop after `./Timing pixels` and pass
+`--pixels-only` to the report command. This mode validates all 64 image
+pairs and returns no timing or speed estimate.

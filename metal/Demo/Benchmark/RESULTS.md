@@ -735,3 +735,30 @@ Including startup and edits, Entry presented 477 frames in each run with
 startup; seed edits took 68/87 ms and light edits 68/70 ms to reach the
 screen. These transitions still cost more than one refresh. A 60 Hz
 presentation limit is not a renderer throughput score.
+
+## Moving-family guard at 142e6cb
+
+**Not promoted. No timed run.** This was a different workload from the
+Sun gate. All 64 comparisons completed. All 28 eligible selections
+dispatching to new programs were observed. The unchanged Cumulus path
+remained exact but every other candidate had at least one history-alpha
+difference, so the speed screen stopped at the comparison stage.
+
+| Kind | Different final pixels | Different history pixels | Maximum history alpha delta / 255 |
+|---|---:|---:|---:|
+| Cumulus | 0 | 0 | 0 |
+| Cumulonimbus | 53 | 55 | 1 |
+| Cirrus | 679 | 837 | 1 |
+| Lenticular | 17 | 18 | 1 |
+| Mammatus | 28 | 25 | 1 |
+| Stratocumulus | 149 | 150 | 1 |
+| Supercell | 60 | 43 | 1 |
+| Sea | 67 | 73 | 2 |
+
+Each row covers three 1,283 × 779 draws and five 192 × 117 draws.
+Final alpha was unchanged; the maximum RGB difference was 1/255.
+Quality and inspection fallbacks were exact. The positive-blend guard
+also selected the correct original program, but read the **prior**
+specialized history on the same surface. That history propagated into
+one Cirrus and two Stratocumulus final pixels, included above. Checking
+only the current draw's dispatch would miss this regression.
