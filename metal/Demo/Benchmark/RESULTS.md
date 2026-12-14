@@ -1029,3 +1029,29 @@ sample was omitted among 1,254,292 skipped out of 4,428,853 tested steps.
 A deliberately empty interval failed the same check on all 256 pixels of
 a selected occupied tile. This does not establish how Apple's Metal
 compiler rounds trigonometry, or whether a new prepass pays for itself.
+
+## Single-renderer production replay at 42799ec
+
+The [strip-hashed audit](README.md#one-renderer-at-a-time-exact-regression-on-smaller-macs) compared two
+serial processes on Apple M2. The first ran the unaccelerated Metal
+renderer. The second ran production dispatch, including the six moving
+families. Both executed all **193 consecutive draws**, not just timed
+poses or isolated stills. All 193 final-image hashes and all 193
+continuation-history hashes matched, including every alpha byte.
+Each plane contained 125,515,131 RGBA pixels across the sequence.
+The same 386 hashes also matched a prior independent run of the
+`715c313` renderer. The draws agreed with the host replay on uniform
+bytes, write index, target extent and cache rebuild counts.
+
+Production used the accelerated path on 152 draws and the fallback on
+41. The earlier renderer used 145 accelerated draws in this sequence.
+The seven additions were `at-wall`, five family views (cirrus,
+cumulonimbus, lenticular, mammatus and supercell), and `route-passage-49`.
+
+Only one renderer and one 344,064-byte strip buffer were live per
+process. The highest sampled Metal device allocation was 54,722,560
+bytes in control and 56,295,424 bytes in production. These are sampled
+device allocations, **not** process RSS, FPS or a browser comparison.
+
+Executable SHA-256:
+`7291f3592ada6834da9e9b9fc36df3d65cad1abbe0544270225b7846b7e2e454`.
