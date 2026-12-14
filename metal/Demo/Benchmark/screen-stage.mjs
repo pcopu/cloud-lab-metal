@@ -1,7 +1,7 @@
 // Candidate screening only: keep original timing, readback and eligibility.
 // No active study code or unused pipelines are compiled into the demo.
 import { reuse } from './share-stage.mjs';
-import { tiles,grid,occupied,atlas } from './tile-stage.mjs';
+import { tiles,grid,occupied,atlas,signal } from './tile-stage.mjs';
 
 export function screen(read, engine, save, mode) {
   let code=engine+'\n'+read('CloudLabMetal/TraceEnvelope.swift')+'\n'+
@@ -10,7 +10,7 @@ export function screen(read, engine, save, mode) {
     if(code.split(from).length!==2) throw Error('Study source changed: '+from);
     code=code.replace(from,()=>to);
   }
-  const baseline = ['--atlas','--phase'].includes(mode) ? 'SaturatedEnvelope' : 'TraceEnvelope';
+  const baseline = ['--atlas','--phase','--signal'].includes(mode) ? 'SaturatedEnvelope' : 'TraceEnvelope';
   once('let code = '+baseline+'.source(flight,digest:digest),',
        'let envelope = '+baseline+'.source(flight,digest:digest),\n              let code = ScreenLog.compileInput(envelope),');
   once('        usedEnvelope = accelerated',[
@@ -83,6 +83,16 @@ export function screen(read, engine, save, mode) {
          'guard Probe.digest(Data(s.utf8)) == SaturatedEnvelope.output,');
     const cells = reuse(read,once);
     code+='\n'+cells+'\n'+read('Demo/Benchmark/PhaseStudy.swift');
+  }
+  if(mode === '--signal') {
+    code = code.replaceAll('MarchStudy.stamps','SignalStudy.stamps')
+      .replaceAll('MarchStudy.adjusted','SignalStudy.adjusted');
+    once('guard Probe.digest(Data(s.utf8)) == TraceEnvelope.output,',
+         'guard Probe.digest(Data(s.utf8)) == SaturatedEnvelope.output,');
+    signal(once);
+    const cells = reuse(read,once);
+    code+='\n'+read('Demo/Benchmark/LocalRayMask.swift');
+    code+='\n'+cells+'\n'+read('Demo/Benchmark/SignalStudy.swift');
   }
   save('Timing.swift',code);
   save('Web.js',read('Demo/Benchmark/Web.js'));

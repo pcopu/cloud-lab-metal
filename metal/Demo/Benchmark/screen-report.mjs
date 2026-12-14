@@ -74,14 +74,31 @@ const phase = {
   clock:'9631f195007f8785edcd13afeb3f091290284af3924edf86e9f98e35cd7fca8e',
   fused:'45cc000403b232db7ab66509a6278978590232a77045884534cfd5b4133a89d1'
 };
+const signal = {
+  base:atlas.base,
+  bits:'bdfb260b8f02e7756d1ecba6d8848475e14306eb581890602d65e3c5a68019db',
+  merge:'c264fe47a9e4dbd7fbb172961d353faab757c180305306700eadc30d1911e2e9',
+  trim:'0a1a0337f9a195256fa4d9dc2d0486d2d75c8da2967b6e053ea700fd327151c3',
+  single:'607e6bb54ebcff511f78dea8d5881696baa1183d9adc3075c23298b4c5fd833e',
+  singletrim:'0a1a0337f9a195256fa4d9dc2d0486d2d75c8da2967b6e053ea700fd327151c3'
+};
 const root=process.argv[2];
-assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase'].includes(process.argv[3]));
-const stamps=({'--phase':phase,'--atlas':atlas,'--flow':flow,'--bounds':bounds,'--grid':grids,'--fusion':combined,'--tiles':second})[process.argv[3]]??first;
+assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase','--signal'].includes(process.argv[3]));
+const stamps=({'--signal':signal,'--phase':phase,'--atlas':atlas,'--flow':flow,'--bounds':bounds,'--grid':grids,'--fusion':combined,'--tiles':second})[process.argv[3]]??first;
 const plan='d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b';
 function read(name,expected) {
   const data=JSON.parse(readFileSync(join(root,name+'.json')));
   assert.equal(data.plan,plan);
   assert.deepEqual(data.pipelines,expected);
+  if (stamps === signal) {
+    const mode = name.split('-').at(-1);
+    const active = mode !== 'base' && mode !== 'web';
+    const single = mode === 'single' || mode === 'singletrim';
+    assert.equal(data.masks,active ? (expected.length === 2 ? 11 : 124) : 0);
+    assert.equal(data.endpoints,active ? (single ?
+      '927b26a80eedcfaf3e89af0cfc294ff18d7a0b3140a2c46dc18071a2cbd3db7d' :
+      '1065c22709b7b617e035baeb943976086e8e05e89f187a2f92e574adfb77f403') : '');
+  }
   if (stamps === atlas) {
     const active = [atlas.cached,atlas.direct,atlas.uniform,atlas.compact].includes(expected.at(-1));
     const comparison = expected.length === 2;

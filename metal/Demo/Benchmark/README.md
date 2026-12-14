@@ -515,3 +515,31 @@ timing order: web base prefix range stride hot shape clock fused fused clock sha
   **fused** combines hot, shape and clock. No scene values or precomputed
   light paths come from the benchmark; image validation still precedes
   any performance comparison.
+
+## Ray-aligned local rejection study
+
+Stage and report with `--signal`, same production control and optional
+`--share-noise`. This replaces the camera-independent 3D atlas experiment,
+not the shipping path. Each tile submits an additional 32-lane group.
+Each lane bounds a cone over one or two nominal sample positions at the
+actual shader time. The prefix table, unmodified noise and padded local
+derivative estimates bound whether any point could contribute. Fast trig
+arguments outside a conservative interval retain their samples. Actual
+fragment integration retains its own float recurrence and original jitter;
+the 129 host endpoints are only for conservative prepass bounds. A
+.004-world-unit margin accounts for differences in recurrence rounding.
+
+```text
+image checks: bits merge trim single singletrim
+timing order: web base bits merge trim single singletrim singletrim single trim merge bits base web
+```
+
+**bits** checks one 32-bit mask per tile, two original samples per bit,
+and **merge** folds the bit and range checks into one skip. **single**
+uses one sample per bit, trading distance coverage for narrower intervals.
+**trim** and **singletrim** instead tighten the near and far bounds.
+They do not touch the fragment program. Empty gaps inside a span and
+any unexamined tail are conservatively retained. Both trim variants use
+the same shader, so the report additionally requires an exact digest
+of the host-supplied table, as well as one prepass for every candidate
+draw and none for the controls.

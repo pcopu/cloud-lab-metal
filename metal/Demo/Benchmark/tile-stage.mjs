@@ -190,3 +190,47 @@ export function atlas(once) {
   ].join('\n'));
   diagnosticCompile(once);
 }
+
+// One additional SIMD group for each original 16×16 tile. The base
+// dispatch must have neither a mask pipeline nor a support buffer.
+export function signal(once) {
+  once('final class EnvelopePrograms {',[
+    'final class EnvelopePrograms {',
+    '    let localMask: LocalRayMask?'
+  ].join('\n'));
+  once('        support = try pipe("envelopeSupport")',[
+    '        localMask = ScreenLog.mode == "base" ? nil : try LocalRayMask(lib)',
+    '        support = try pipe("envelopeSupport")'
+  ].join('\n'));
+  const after='        let render = try encoder(command,target)\n        render.label = "Trace + construction"';
+  once(after,[
+    '        var mask: MTLBuffer?',
+    '        if let ranges, let bins = programs.envelope?.bins, let local = bins.localMask {',
+    '            mask = try local.encode(command,args,noise:cells,table:bins.table,ranges:ranges)',
+    '            ScreenLog.maskDispatches += 1',
+    '        }',
+    after
+  ].join('\n'));
+  const bind='            render.setFragmentBuffer(ranges,offset:0,index:1)';
+  once(bind,[
+    '            if let mask, SignalStudy.trimmed(ScreenLog.mode) {',
+    '                render.setFragmentBuffer(mask,offset:0,index:1)',
+    '            } else {',
+    '                render.setFragmentBuffer(ranges,offset:0,index:1)',
+    '                if let mask { render.setFragmentBuffer(mask,offset:0,index:2) }',
+    '            }'
+  ].join('\n'));
+  once('    static var pipelines: [String] = []',[
+    '    static var pipelines: [String] = []',
+    '    static var maskDispatches=0',
+    '    static var endpointDigest=""'
+  ].join('\n'));
+  const report='        result["selected"] = ScreenLog.draws';
+  once(report,[report,
+    '        result["masks"] = ScreenLog.maskDispatches',
+    '        result["endpoints"] = ScreenLog.endpointDigest'
+  ].join('\n'));
+  once('"selected":ScreenLog.draws,"pipelines":ScreenLog.pipelines',
+       '"selected":ScreenLog.draws,"pipelines":ScreenLog.pipelines,"masks":ScreenLog.maskDispatches,"endpoints":ScreenLog.endpointDigest');
+  diagnosticCompile(once);
+}

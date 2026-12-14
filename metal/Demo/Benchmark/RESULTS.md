@@ -470,3 +470,25 @@ score) were 31.80/46.55 vs 43.61/38.51 ms. This is a frame comparison,
 not an isolated measurement of build time. No new default: even the
 best average differences on the unmasked arms are too small here.
 Executable SHA-256: `fb5c6cdf1f67e650ab5229dcee01f5999b532ab401840f8ce5b856d1eed0a4fc`.
+
+## March-phase screen at 38c1e95
+
+All seven controls preserve the step count, target sizes, samples and
+shading operations. Splitting one loop can still change how the compiler
+contracts its expressions. No changed alpha or timed RGB witnesses.
+
+| Path | Forward FPS | Reverse FPS | Changed final pixels / 10,994,027 | Max Δ / 255 |
+|---|---:|---:|---:|---:|
+| WebKit | 53.52 | 53.86 | — | — |
+| Production | 88.59 | 88.61 | — | — |
+| Prefix | 89.74 | 89.85 | 0 | 0 |
+| Range | 89.15 | 89.46 | 4,211 | 2 |
+| Stride | 88.51 | 88.57 | 4,205 | 2 |
+| Hot | 90.51 | 90.46 | 4,057 | 2 |
+| Shape | 89.03 | 89.02 | 1,293 | 2 |
+| Clock | 88.79 | 88.59 | 16 | 1 |
+| Fused | 92.31 | 92.20 | 5,158 | 2 |
+
+Fused p95 was 13.52/13.49 ms; production p95 was 13.95/13.91.
+This is a promising candidate, **not** an engine parity or display run.
+Executable SHA-256: `5d3d46063aa5f64dd0c680d41a4fd092b9fc1ae6f1fb92ed3f55bc8ce441ccd7`.
