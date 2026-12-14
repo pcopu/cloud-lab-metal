@@ -829,3 +829,53 @@ The system may take longer than requested. The acquisition wait is not
 observable in these two callback types. Callback-to-presentation latency
 does not include the time before the callback or physical input latency.
 Always compare actual presented gaps and drops alongside the latency.
+
+### Low-memory subcell study
+
+This is an isolated benchmark, not part of the shipping engine. Use
+`node metal/Demo/Benchmark/stage.mjs .parity/packets --packets` and
+the normal assembly instructions above. It checks its own source closure.
+From the assembled directory, collect these **separate**, untimed runs:
+
+```sh
+mkdir captures
+for arm in base wide bits gap; do
+  ./Timing pixels "$arm" > "captures/pixels-$arm.json" || exit 1
+done
+```
+
+Back at repository root, run
+`node metal/Demo/Benchmark/packet-report.mjs .parity/packets/captures --admit`.
+The checker compares SHA-256 for all level-zero history and final output
+bytes on 11 draws per arm at 1,283 × 779. A mismatch rejects the arm;
+it does not indicate how many individual pixels changed. The original
+control is Entry, not generic Metal. Never use a rejected arm in timing.
+
+The existing occupied-volume pass is unchanged. For each field generation,
+one additional compute pass stores thresholded samples at the original
+voxel centres and halfway between them. The interpolant is multilinear on
+each cell, so the maximum in a grid-aligned box lies on grid nodes. The
+query rounds outward; the threshold retains nodes at 80/255, below the
+production cutoff. The same angular and rounding guards still apply.
+Each 4 × 4 × 4 block fits two 32-bit words. The complete side buffer is
+2,867,200 bytes instead of a 45,875,200-byte dense 16-bit prefix volume.
+A box that would touch over 27 blocks is marked **possibly occupied**.
+
+- `wide` trims only empty ends. It inspects individual steps instead of
+  pairs in a 64-step window. The uninspected tail is retained.
+- `bits` also uses each certified clear bit within that window.
+- `gap` experiments with splitting at one internal clear interval. It did
+  **not** match the reference on M2. It is kept as an observed failure,
+  not a faster rendering option.
+
+For a relative screen, time only the approved arms, in their reported
+order and then in reverse. Run `./Timing ARM` once per slot, saving
+`captures/1-base.json`, `captures/2-wide.json`, etc. Use `--metal`
+in place of `--admit` to check those results. For a separately collected
+WebKit comparison, prepend `web` to the forward order, append `web`
+after the reverse order, number that entire run starting at 1, and use
+`--paired`. Never mix folders. These are serialized render measurements,
+not display rates. The checker rejects missing draws, stale or extra
+timing arms, different Metal witnesses and unverified pipeline selections.
+Record the executable hash and machine identity alongside the captures;
+an individual digest is not evidence that two binaries were identical.

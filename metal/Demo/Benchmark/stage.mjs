@@ -8,10 +8,16 @@ import { checkout, digest } from '../../tools/pin.mjs';
 
 const target = process.argv[2] ?? '.parity/timing';
 const flags = process.argv.slice(3);
+// Use the frozen Entry control and the independently verified study
+// scaffold. Only the final adapter for this explicit mode changes.
+const packetTrial = flags[0] === '--packets';
+const transform = packetTrial ? (await import('./packet-stage.mjs')).packets : null;
+if (packetTrial) flags[0] = '--voxels';
 if (flags.length>1 || flags.some(arg=>!['--display','--stages','--flight','--envelope','--near','--engine','--screen','--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase','--signal','--boost','--audit','--tiers','--uniforms','--filters','--shafts','--voxels'].includes(arg))) throw Error('Choose at most one timing mode');
 mkdirSync(target,{recursive:true});
 const output = [];
 function save(name,data) {
+  if (name === 'Timing.swift' && transform) data = transform(data, read);
   writeFileSync(join(target,name),data,{flag:'wx'});
   output.push(digest(data)+'  '+name);
 }
