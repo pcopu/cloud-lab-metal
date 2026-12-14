@@ -8,7 +8,7 @@ import { checkout, digest } from '../../tools/pin.mjs';
 
 const target = process.argv[2] ?? '.parity/timing';
 const flags = process.argv.slice(3);
-if (flags.length>1 || flags.some(arg=>!['--display','--stages'].includes(arg))) throw Error('Choose at most one timing mode');
+if (flags.length>1 || flags.some(arg=>!['--display','--stages','--flight'].includes(arg))) throw Error('Choose at most one timing mode');
 mkdirSync(target,{recursive:true});
 const output = [];
 function save(name,data) {
@@ -52,7 +52,10 @@ const paired = once(engine,now.puff,old+current);
 const fixed = once(paired,'flightTrace = Self.makeFlightTrace(source,device,options)','flightTrace = nil');
 const instrumented = once(fixed,'try CloudResource.data("CloudLab.metal.txt")',
     'try Probe.source(CloudResource.data("CloudLab.metal.txt"))');
-if (process.argv.includes('--display')) {
+if (flags.includes('--flight')) {
+  const { flightTrial } = await import('./flight-stage.mjs');
+  flightTrial(read,paired,save);
+} else if (flags.includes('--display')) {
   const { visible } = await import('./display.mjs');
   visible(read,instrumented,save,baseline);
 } else {

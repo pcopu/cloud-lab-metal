@@ -1,0 +1,108 @@
+// Fixed-cost and batch rates are distinct measurements. Don't combine them.
+// In particular, a group of 36 frames is NOT 36 individual latency samples.
+import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const root=process.argv[2];
+assert(root,'Supply a flight trial directory');
+const read=file=>JSON.parse(readFileSync(join(root,file+'.json')));
+const plan='d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b';
+const sources={
+  auto:'e20b04019dfdeea8ef35ecf86679c049da5c9bc3c59077be47df567bc40b17b5',
+  pair:'5933d5137238ab2951c8f6607324146599870ca0fe6834c4d551b7540fed68ff'
+};
+const order=['web','auto','pair','pair','auto','web'];
+const layout=[[0,1],[1,1],[2,1],[3,1],[4,12],[16,36],[52,36],[88,36]];
+const finite=Number.isFinite;
+const sum=list=>list.reduce((a,b)=>a+b,0);
+const checkBytes=(channels,n)=>assert(Array.isArray(channels)&&channels.length===n&&channels.every(c=>Number.isInteger(c)&&c>=0&&c<=255));
+function compare() {
+  const info=read('comparison');
+  assert.equal(info.plan,plan);
+  assert.equal(info.pixels,1283*779);
+  assert.deepEqual(info.pipelines,[sources.auto,sources.pair]);
+  assert.equal(info.selected,22);
+  assert.equal(info.forms.length,80);
+  assert.deepEqual(info.frames.map(v=>v.frame),[0,1,2,3,16,34,52,70,88,106,123]);
+  let changed=0;
+  const max=[0,0,0,0], abs=[0,0,0,0];
+  for(const frame of info.frames) {
+    assert(Number.isInteger(frame.changed)&&frame.changed>=0&&frame.changed<=info.pixels);
+    checkBytes(frame.max,4);
+    assert.equal(frame.sum.length,4);
+    for(const [i,m] of frame.max.entries()) {
+      const total=frame.sum[i];
+      assert(Number.isInteger(total)&&total>=m&&total<=frame.changed*m);
+      max[i]=Math.max(max[i],m);
+      abs[i]+=total;
+    }
+    assert(sum(frame.sum)>=frame.changed);
+    changed+=frame.changed;
+  }
+  return {changed,compared:info.pixels*info.frames.length,max,abs,exact:changed===0};
+}
+function cost(records) {
+  const times=records.map(f=>f.wall);
+  const sorted=[...times].sort((a,b)=>a-b);
+  const at=q=>sorted[Math.ceil(q*sorted.length)-1];
+  return {count:times.length,ms:sum(times),rate:times.length*1000/sum(times),
+    p50:at(.5),p95:at(.95),p99:at(.99),over50:times.filter(t=>t>50).length};
+}
+function probeDiff(a,b) {
+  let changed=0,max=0;
+  for(const [i,rgb] of a.entries()) {
+    const delta=Math.max(...rgb.map((c,j)=>Math.abs(c-b[i][j])));
+    if(delta>0) changed++;
+    max=Math.max(max,delta);
+  }
+  return {changed,max};
+}
+const devices=new Map();
+function timing(batch) {
+  const prefix=batch?'batch-':'';
+  const colors=new Map();
+  const runs=order.map((arm,i)=>{
+    const r=read(prefix+(i+1)+'-'+arm);
+    assert.equal(r.plan,plan);
+    assert.equal(r.variant,prefix+arm);
+    const web=arm==='web';
+    assert.equal(r.backend,web?'WebGL2/WebKit':'Metal');
+    assert.equal(r.selected,web?0:124);
+    assert.deepEqual(r.pipelines,web?[]:[sources[arm]]);
+    assert.deepEqual([r.width,r.height,r.warmup,r.measured,r.records.length],[1283,779,12,108,124]);
+    assert(typeof r.device==='string'&&r.device.length>0);
+    if(!devices.has(r.backend))devices.set(r.backend,r.device);
+    assert.equal(r.device,devices.get(r.backend));
+    assert(finite(r.ready)&&r.ready>=0);
+    const probes=r.records.map(f=>{checkBytes(f.rgb,3);return f.rgb});
+    if(colors.has(arm)) assert.deepEqual(probes,colors.get(arm),'Same-arm reversal changed witness bytes: '+r.variant);
+    colors.set(arm,probes);
+    assert.equal(Array.isArray(r.batches),batch);
+    const units=batch?r.batches:r.records;
+    if(batch)assert.deepEqual(units.map(b=>[b.base,b.count]),layout);
+    for(const v of units) {
+      assert(finite(v.wall)&&v.wall>0&&finite(v.submit)&&v.submit>=0&&v.submit<=v.wall);
+      if(!batch&&!web)assert(finite(v.gpu)&&v.gpu>0);
+    }
+    const base={arm,setup:r.ready,firstSeedLightReset:units.slice(0,4).map(v=>v.wall)};
+    if(batch) {
+      const hot=units.slice(5);
+      return {...base,rate:108000/sum(hot.map(v=>v.wall)),segments:hot.map(v=>36000/v.wall)};
+    }
+    return {...base,...cost(units.slice(16)),segments:[16,52,88].map(i=>cost(units.slice(i,i+36)).rate)};
+  });
+  const ratios=[runs.slice(0,3),runs.slice(3).reverse()].map(([web,auto,pair])=>({
+    autoVsWeb:auto.rate/web.rate,pairVsWeb:pair.rate/web.rate,pairVsAuto:pair.rate/auto.rate
+  }));
+  const witnesses=Object.fromEntries([['auto','web'],['pair','web'],['pair','auto']].map(([a,b])=>
+    [a+'-'+b,probeDiff(colors.get(a),colors.get(b))]));
+  return {unit:batch?'36-frame GPU-witness batches':'one synchronous pixel drain per frame',runs,ratios,witnesses};
+}
+const images=compare();
+const serial=timing(false);
+const batch=timing(true);
+console.log(JSON.stringify({plan,devices:Object.fromEntries(devices),images,serial,batch},null,2));
+// Return the actual diff even on a changed image. Deliberately do not assign
+// visual acceptance or interpret rate alone as a passing speed gate.
+if(!images.exact) process.exitCode=2;

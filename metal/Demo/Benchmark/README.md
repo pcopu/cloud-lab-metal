@@ -155,3 +155,47 @@ plan and 124 probe colors. The reader counts unavailable samples and omits them
 rather than reporting a zero cost. It merges overlapping intervals before computing
 unattributed time. Missing counters, a failed allocation or an unresolvable clock
 return a diagnostic and status 2. Only use this with the pinned Sun gate workload.
+
+## Automatic dispatch and independent batch throughput
+
+The optional `--flight` build adds a two-step look-ahead **experiment**. It
+is not in the renderer. It computes two independent field lookups before
+integrating either, keeping the original sample positions, attenuation
+order and early-out conditions. The second lookup can be unused. Increased
+register pressure or extra work can make this slower. Both native arms must
+reach the actual automatic dispatch path on **every** draw, with matching
+input and output hashes. Wrong or missing dispatch aborts the trial.
+
+```sh
+node metal/Demo/Benchmark/stage.mjs .parity/flight --flight
+(
+  set -eC
+  cd .parity/flight
+  mkdir cache
+  bash assemble.sh ../local-oracle "$PWD/cache"
+  ./Timing pixels > comparison.json
+  for prefix in '' batch-; do
+    n=0
+    for arm in web auto pair pair auto web; do
+      n=$((n+1))
+      ./Timing "$prefix$arm" > "$prefix$n-$arm.json"
+    done
+  done
+)
+node metal/Demo/Benchmark/flight-report.mjs .parity/flight
+```
+
+The first six runs use the same one-pixel synchronous drain as the original
+cost measurement. The next six are **separate** throughput measurements:
+each full frame writes a sample at a changing coordinate into a GPU buffer.
+The CPU waits once per 36-frame segment, not per frame. Both renderers use
+the same coordinates, output format after conversion, poses, and dimensions.
+Neither signal measures physical display FPS. Do not report batch totals as
+individual frame latencies, average the two methods, or use a slower browser
+run as the baseline for a different order or method.
+
+The reader checks same-arm repeatability, every witness, plan and dispatch
+counts, then reports each order versus its own WebKit pass. The image check
+is a separate comparison of **all** pixels on 11 selected native frames
+using automatic single-step versus two-step dispatch. Status 2 preserves
+an observed nonzero image difference; no threshold is silently applied.

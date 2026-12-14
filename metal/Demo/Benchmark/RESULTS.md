@@ -107,3 +107,18 @@ The updated path's 80 two-refresh gaps had at most 1.14 ms of drawable acquisiti
 First visible is measured from the first callback, separately from setup. The seed changes at 6 seconds and the light at 7 seconds. Neither transition consistently reached the display sooner. WebKit's next callbacks after initial draw, seed and light came at 96/37/36 ms and 103/50/24 ms respectively, **not** equivalent to native delivery latency. Native p95 callback-to-present latency was 77.06/87.27 ms Before and 82.81/82.81 ms After. Higher throughput did not guarantee lower input latency.
 
 Plan SHA-256: `d4e73dd0b70feed166b2a67a9920f0e2e597c2c24913f41405d855e08f7bf34b`. Uninstrumented engine-source hashes: Before `a8a0d1e83d670387411f8b89c235294bb57d875c229ff04e56421e2e0ad8a85f`, After `4b09046a5280337b6186009aaf2816554653bcf9ad37445aff99d6d1f8c5de55`.
+
+## GPU stage attribution
+
+An independent [stage-boundary capture](README.md#gpu-stage-attribution-not-a-speed-score)
+on this M2 recorded 1,240 valid timestamp slots across the same 124 frames.
+Every one-pixel check matched the earlier single-step specialized arm.
+Across the 108 steady frames the GPU averaged 16.158 ms, of which the trace
+fragment stage took **15.221 ms (94.2%)**. Lens fragments took 0.745 ms and
+history mip generation 0.105 ms. Trace fragments averaged 17.784, 16.354
+and 11.525 ms in the three sections. These timings identify the ray march
+as the first optimization target. They are not additional speed scores.
+The union of sampled intervals averaged 16.078 ms; summing overlapping
+stages is not a valid estimate of wall time.
+
+Adapter at `d15fd76`, Timing.swift SHA-256 `fe07c3a70c5cd89e5cb1d0eb2ddd26dd0f9b329e268d4c7fb21c157ccb72f334`.

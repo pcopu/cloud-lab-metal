@@ -1,0 +1,28 @@
+// Use production dispatch only. The adapter records which pipelines were
+// created and how many draws actually selected them, including warmup.
+export function flightTrial(read, engine, save) {
+  let code = engine + '\n' + read('Demo/Benchmark/Probe.swift');
+  const once = (a,b)=>{
+    if(code.split(a).length!==2) throw Error('Flight source changed: '+a);
+    code=code.replace(a,()=>b);
+  };
+  once('let code = FlightTrace.source(source,digest:digest)',
+       'let code = FlightTrial.specialize(source,digest:digest)');
+  once('if let flightTrace, FlightTrace.matches(args) { return flightTrace }',
+       'if let flightTrace, FlightTrace.matches(args) { FlightTrial.selected += 1; return flightTrace }');
+  once('var result = report',[
+    'FlightTrial.validate()','        var result = report',
+    '        result["selected"] = FlightTrial.selected',
+    '        result["pipelines"] = FlightTrial.pipelines'
+  ].join('\n'));
+  once('print(String(decoding:try JSONSerialization.data(withJSONObject:["plan":digest(try encode()),',
+       'FlightTrial.validate()\n        print(String(decoding:try JSONSerialization.data(withJSONObject:["plan":digest(try encode()),"selected":FlightTrial.selected,"pipelines":FlightTrial.pipelines,');
+  once('if Probe.variant == "web" {','if ["web","batch-web"].contains(Probe.variant) {');
+  once('try browser.run(reference,cells,js)', 'try browser.run(reference,cells,js.replacingOccurrences(of:"/*BATCH*/false",with:Probe.variant == "batch-web" ? "true" : "false"))');
+  once('case "metal","special": try Probe.metal(device)',
+       'case "auto","pair": try Probe.metal(device)\n                case "batch-auto","batch-pair": try FlightTrial.batch(device)');
+  once('Choose web, metal, special or pixels.','Choose web, auto, pair or pixels. Use batch- prefix except on pixels.');
+  save('Timing.swift',[code, read('Demo/Benchmark/PairTrace.swift'),read('Demo/Benchmark/FlightTrial.swift')].join('\n'));
+  save('Web.js',['if (/*BATCH*/false) {',read('Demo/Benchmark/Batch.js'),
+                 '} else {',read('Demo/Benchmark/Web.js'),'}'].join('\n'));
+}
