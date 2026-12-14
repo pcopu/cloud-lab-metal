@@ -360,3 +360,24 @@ step recurrence is independent of direction and jitter. The shader still
 executes the same ordered steps and early exits. Moving an operation
 between shader stages may change rounding: neither the hashes nor CPU
 proof alone replace the same-device image checks.
+
+## Compute group screen
+
+Use the isolated study recipe with `--grid` for staging and reporting:
+
+```text
+image checks: strip small square tall block morton
+timing order: web base strip small square tall block morton morton block tall square small strip base web
+```
+
+The reference is still the saturation fragment from `015526e`. For each
+alternative, a compute grid invokes the exact same ray body at pixel
+centers and writes the current RGBA8 history level. All mip generation,
+history selection and presentation processing are unchanged. Group
+shapes are 32×2, 8×4, 8×8, 4×16 and 16×16. The last arm uses 16×16
+with interleaved lane bits instead of scanline order. Each extent rounds
+up to whole groups with an explicit edge check. For the primary 1283×779
+plan neither dimension is a multiple of any tested group size. This is
+not an alternative resolution or an approximation. Different shader
+stages may round differently; verify all selected images before evaluating
+a timing and record each probe separately.

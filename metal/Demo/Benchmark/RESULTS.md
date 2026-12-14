@@ -335,3 +335,26 @@ for all scenes, displays or loads.
 
 Original executable SHA-256: `87a5316281ce776d652b48e247b615979d181b7482c5c5dc36b5a36d219c2397`.
 Current executable SHA-256: `3a2264f57382fb3b02e0e9f7830620e4e6f76089a309a18b4fa8e3d8285c4b79`.
+
+## Combined study at 9a81f2f
+
+Each arm included the production saturation shortcut. This matters
+because the improvements in isolation did not add up. Per-order serial
+throughput and differences out of 10,994,027 pixels per comparison:
+
+| Arm | Forward FPS | Reverse FPS | Different pixels |
+|---|---:|---:|---:|
+| WebKit (timing only) | 53.87 | 54.00 | Not compared |
+| Production control | 85.70 | 85.36 | Reference |
+| Half-texel | 86.08 | 86.23 | 0 |
+| Analytic 32×32 | 85.65 | 85.80 | 0 |
+| Memoryless split | 85.75 | 85.38 | 2 |
+| Split and half-texel | 85.28 | 86.02 | 2 |
+| Pinned noise bounds | 86.59 | 86.56 | 0 |
+| Shared step table | 84.96 | 84.92 | 0 |
+
+All timed witnesses matched. The two split arms changed two green
+values by one level in frame 52. No alpha changed. The biggest
+repeatable gain was roughly 1% over production; none reached 2× WebKit.
+These numbers alone do not justify replacing the production renderer.
+Executable SHA-256: `092fd7a5dc5cedde716fb42815abf8837b0f22e33e3b7d8ede300c6d421aab58`.

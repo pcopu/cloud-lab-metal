@@ -28,9 +28,18 @@ const combined = {
   range:'e0edf4f7745e51b9049ad2506f3202158fe3d4a44ce26612cc02559b5a5875c4',
   steps:'f6fb4db7d032ec7bb236b153d55e58f59f085c233851f7ecce004f4333881122'
 };
+const grids = {
+  base:first.rim,
+  strip:'ec0059cfd1b275b8254a51513d835c632f0f349cf9a341699ca7175b5e107902',
+  small:'ceb2e774fbe8f89d8e94ee00959552e10e48405ef2039d44aa5ad853e3e47f96',
+  square:'a45ca6489e931f67bb257e211125b15d885f3b51d68437f4f85693a11b7cffa2',
+  tall:'ef7b00deff551ec7f52fe59e2f0cb1323d9297c5ffadbb6abadc757b706f1d12',
+  block:'b1894d3ce9d20a1c74d54c67c3342b1d1a13491ce1e31074bc2827b9ba23ff3b',
+  morton:'5750430b9fe4765503afa95c1b25fc5822aafed0d9c98f3c2fbb9136a469e238'
+};
 const root=process.argv[2];
-assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion'].includes(process.argv[3]));
-const stamps=process.argv[3]==='--fusion'?combined:process.argv[3]==='--tiles'?second:first;
+assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion','--grid'].includes(process.argv[3]));
+const stamps=({'--grid':grids,'--fusion':combined,'--tiles':second})[process.argv[3]]??first;
 const plan='d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b';
 function read(name,expected) {
   const data=JSON.parse(readFileSync(join(root,name+'.json')));

@@ -54,6 +54,10 @@ export function tiles(once,fusion) {
     const bind='            render.setFragmentBuffer(ranges,offset:0,index:1)';
     once(bind,bind+'\n            envelope.bins.ladder?.bind(render)');
   }
+  diagnosticCompile(once);
+}
+
+function diagnosticCompile(once) {
   const compile='let lib = try? device.makeLibrary(source:code,options:options),';
   once(compile,'let lib = ScreenLog.library(device,code,options),');
   once('private enum ScreenLog {',[
@@ -63,4 +67,34 @@ export function tiles(once,fusion) {
     '        catch { Probe.fail(error.localizedDescription) }',
     '    }'
   ].join('\n'));
+}
+
+export function grid(once) {
+  once('final class EnvelopePrograms {',[
+    'final class EnvelopePrograms {',
+    '    let grid: GridPass?'
+  ].join('\n'));
+  once('    init(_ lib: MTLLibrary) throws {',[
+    '    init(_ lib: MTLLibrary) throws {',
+    '        let mode = ScreenLog.mode',
+    '        grid = mode == "base" ? nil : GridPass(lib,mode)'
+  ].join('\n'));
+  // Only add shader-write usage in compute arms. In the paired pixel
+  // check each renderer obtains its own texture allocation.
+  once('        d.usage = [.renderTarget,.shaderRead]',[
+    '        d.usage = [.renderTarget,.shaderRead]',
+    '        if programs.envelope?.bins.grid != nil { d.usage.insert(.shaderWrite) }'
+  ].join('\n'));
+  const end='        let render = try encoder(command,target)\n        render.label = "Trace + construction"';
+  once(end,[
+    '        if let grid=programs.envelope?.bins.grid {',
+    '            guard let ranges else { Probe.fail("Grid fallback during measurement.") }',
+    '            grid.encode(command,target,ranges,args,sampler,',
+    '                        [cells,form,field,light,images[1-frame.writeIndex]])',
+    '            try mipmaps(target,command)',
+    '            return true',
+    '        }',
+    end
+  ].join('\n'));
+  diagnosticCompile(once);
 }

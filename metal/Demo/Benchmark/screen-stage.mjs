@@ -1,6 +1,6 @@
 // Candidate screening only: keep original timing, readback and eligibility.
 // No active study code or unused pipelines are compiled into the demo.
-import { tiles } from './tile-stage.mjs';
+import { tiles,grid } from './tile-stage.mjs';
 
 export function screen(read, engine, save, mode) {
   let code=engine+'\n'+read('CloudLabMetal/TraceEnvelope.swift')+'\n'+
@@ -41,6 +41,12 @@ export function screen(read, engine, save, mode) {
   if(fusion) {
     for (const file of ['StepLadder','StepLadderBuffer','FusionStudy'])
       code+='\n'+read('Demo/Benchmark/'+file+'.swift');
+  }
+  if(mode === '--grid') {
+    code = code.replaceAll('MarchStudy.stamps','GridStudy.stamps')
+      .replaceAll('MarchStudy.adjusted','GridStudy.adjusted');
+    grid(once);
+    code+='\n'+read('Demo/Benchmark/GridStudy.swift');
   }
   save('Timing.swift',code);
   save('Web.js',read('Demo/Benchmark/Web.js'));
