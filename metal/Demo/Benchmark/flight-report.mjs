@@ -7,12 +7,15 @@ import { join } from 'node:path';
 const root=process.argv[2];
 assert(root,'Supply a flight trial directory');
 const read=file=>JSON.parse(readFileSync(join(root,file+'.json')));
+const candidate=process.argv[3]==='--envelope'?'envelope':'pair';
+assert(process.argv.length===3 || (process.argv.length===4 && candidate==='envelope'));
 const plan='d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b';
 const sources={
   auto:'e20b04019dfdeea8ef35ecf86679c049da5c9bc3c59077be47df567bc40b17b5',
+  envelope:'0087b265de2e212920f333d288237f9fb70956d6a7796d344d4926264291980e',
   pair:'5933d5137238ab2951c8f6607324146599870ca0fe6834c4d551b7540fed68ff'
 };
-const order=['web','auto','pair','pair','auto','web'];
+const order=['web','auto',candidate,candidate,'auto','web'];
 const layout=[[0,1],[1,1],[2,1],[3,1],[4,12],[16,36],[52,36],[88,36]];
 const finite=Number.isFinite;
 const sum=list=>list.reduce((a,b)=>a+b,0);
@@ -21,7 +24,7 @@ function compare() {
   const info=read('comparison');
   assert.equal(info.plan,plan);
   assert.equal(info.pixels,1283*779);
-  assert.deepEqual(info.pipelines,[sources.auto,sources.pair]);
+  assert.deepEqual(info.pipelines,[sources.auto,sources[candidate]]);
   assert.equal(info.selected,22);
   assert.equal(info.forms.length,80);
   assert.deepEqual(info.frames.map(v=>v.frame),[0,1,2,3,16,34,52,70,88,106,123]);
@@ -92,17 +95,17 @@ function timing(batch) {
     }
     return {...base,...cost(units.slice(16)),segments:[16,52,88].map(i=>cost(units.slice(i,i+36)).rate)};
   });
-  const ratios=[runs.slice(0,3),runs.slice(3).reverse()].map(([web,auto,pair])=>({
-    autoVsWeb:auto.rate/web.rate,pairVsWeb:pair.rate/web.rate,pairVsAuto:pair.rate/auto.rate
+  const ratios=[runs.slice(0,3),runs.slice(3).reverse()].map(([web,auto,alternative])=>({
+    autoVsWeb:auto.rate/web.rate,candidateVsWeb:alternative.rate/web.rate,candidateVsAuto:alternative.rate/auto.rate
   }));
-  const witnesses=Object.fromEntries([['auto','web'],['pair','web'],['pair','auto']].map(([a,b])=>
+  const witnesses=Object.fromEntries([['auto','web'],[candidate,'web'],[candidate,'auto']].map(([a,b])=>
     [a+'-'+b,probeDiff(colors.get(a),colors.get(b))]));
   return {unit:batch?'36-frame GPU-witness batches':'one synchronous pixel drain per frame',runs,ratios,witnesses};
 }
 const images=compare();
 const serial=timing(false);
 const batch=timing(true);
-console.log(JSON.stringify({plan,devices:Object.fromEntries(devices),images,serial,batch},null,2));
+console.log(JSON.stringify({plan,candidate,devices:Object.fromEntries(devices),images,serial,batch},null,2));
 // Return the actual diff even on a changed image. Deliberately do not assign
 // visual acceptance or interpret rate alone as a passing speed gate.
 if(!images.exact) process.exitCode=2;

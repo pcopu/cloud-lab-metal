@@ -1,11 +1,16 @@
 // Use production dispatch only. The adapter records which pipelines were
 // created and how many draws actually selected them, including warmup.
-export function flightTrial(read, engine, save) {
+import { attachEnvelope } from './volume-stage.mjs';
+
+export function flightTrial(read, engine, save, candidate) {
+  const name = {pair:'PairTrace',envelope:'TraceEnvelope'}[candidate];
+  if (!name) throw Error('Unknown candidate');
   let code = engine + '\n' + read('Demo/Benchmark/Probe.swift');
   const once = (a,b)=>{
     if(code.split(a).length!==2) throw Error('Flight source changed: '+a);
     code=code.replace(a,()=>b);
   };
+  if (candidate === "envelope") attachEnvelope(once);
   once('let code = FlightTrace.source(source,digest:digest)',
        'let code = FlightTrial.specialize(source,digest:digest)');
   once('if let flightTrace, FlightTrace.matches(args) { return flightTrace }',
@@ -20,9 +25,10 @@ export function flightTrial(read, engine, save) {
   once('if Probe.variant == "web" {','if ["web","batch-web"].contains(Probe.variant) {');
   once('try browser.run(reference,cells,js)', 'try browser.run(reference,cells,js.replacingOccurrences(of:"/*BATCH*/false",with:Probe.variant == "batch-web" ? "true" : "false"))');
   once('case "metal","special": try Probe.metal(device)',
-       'case "auto","pair": try Probe.metal(device)\n                case "batch-auto","batch-pair": try FlightTrial.batch(device)');
-  once('Choose web, metal, special or pixels.','Choose web, auto, pair or pixels. Use batch- prefix except on pixels.');
-  save('Timing.swift',[code, read('Demo/Benchmark/PairTrace.swift'),read('Demo/Benchmark/FlightTrial.swift')].join('\n'));
+       'case "auto","'+candidate+'": try Probe.metal(device)\n                case "batch-auto","batch-'+candidate+'": try FlightTrial.batch(device)');
+  once('Choose web, metal, special or pixels.','Choose web, auto, '+candidate+' or pixels. Use batch- prefix except on pixels.');
+  const aliases='private typealias Alternative = '+name+'\nprivate let alternativeName = "'+candidate+'"';
+  save('Timing.swift',[code, read('Demo/Benchmark/'+name+'.swift'),aliases,read('Demo/Benchmark/FlightTrial.swift')].join('\n'));
   save('Web.js',['if (/*BATCH*/false) {',read('Demo/Benchmark/Batch.js'),
                  '} else {',read('Demo/Benchmark/Web.js'),'}'].join('\n'));
 }

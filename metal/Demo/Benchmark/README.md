@@ -199,3 +199,29 @@ counts, then reports each order versus its own WebKit pass. The image check
 is a separate comparison of **all** pixels on 11 selected native frames
 using automatic single-step versus two-step dispatch. Status 2 preserves
 an observed nonzero image difference; no threshold is silently applied.
+
+## Conservative volume envelope experiment
+
+Repeat the flight recipe in a **fresh directory**, replacing the stage
+flag `--flight` with `--envelope`, both occurrences of `pair` in the
+loop with `envelope`, and adding `--envelope` **after** the directory in
+the report command. The same standard automatic Metal pipeline and
+WebKit frames remain the controls. This test does not enable the
+optimization in the library or demo.
+
+On a field rebuild, the extra compute pass reads the actual quantized
+red channel and marks 2×2×2 bricks with any value at least 0.30. The
+original mask would need more than 0.323 within this experiment's erosion
+range. Trilinear sampling cannot exceed the maximum of its inputs.
+Three integer prefix scans turn this into an occupied-volume query.
+
+For each 16×16 screen tile, 32 distance bands include the entire view
+cone, trilinear support, bounded motion and a precision margin. The
+shader skips work before the first and after the last possibly occupied
+band. It keeps interior gaps, sample spacing, jitter, transmittance
+order, sky, fog, shafts and the lens pass. A camera outside the supported
+volume, a different shader hash, unsupported SIMD width or invalid input
+ends the experiment rather than silently measuring a fallback. Include
+the prepass cost in the timing, and inspect the cold seed rebuild as well
+as the steady flight. A smaller count of texture reads is **not** a
+frame-time result.

@@ -122,3 +122,32 @@ The union of sampled intervals averaged 16.078 ms; summing overlapping
 stages is not a valid estimate of wall time.
 
 Adapter at `d15fd76`, Timing.swift SHA-256 `fe07c3a70c5cd89e5cb1d0eb2ddd26dd0f9b329e268d4c7fb21c157ccb72f334`.
+
+## Automatic dispatch and two-sample look-ahead
+
+The [automatic dispatch trial](README.md#automatic-dispatch-and-independent-batch-throughput)
+at `a831f47` repeated the same workload in both orders. Automatic Metal
+selected the flight shader on **124/124** submissions per process. The
+look-ahead arm issued a second field lookup before accumulating either
+sample, with the original attenuation order. It did not consistently win
+over automatic Metal, so it is not enabled in the library.
+
+| Method | Order | WebKit FPS | Automatic FPS | Look-ahead FPS | Automatic / WebKit | Look-ahead / WebKit |
+|---|---|---:|---:|---:|---:|---:|
+| Serial | Forward | 53.78 | 59.75 | 61.09 | 1.111× | 1.136× |
+| Serial | Reverse | 54.11 | 60.68 | 61.25 | 1.121× | 1.132× |
+| Batch | Forward | 55.56 | 61.89 | 62.62 | 1.114× | 1.127× |
+| Batch | Reverse | 55.19 | 62.11 | 61.93 | 1.125× | 1.122× |
+
+Serial p95/p99 frame cost in milliseconds was 22.00/23.00 and
+22.00/22.00 for WebKit, 20.01/20.54 and 19.48/20.31 for automatic
+Metal, 19.18/19.93 and 19.25/20.01 for look-ahead. All 124 changing
+witness coordinates matched for every arm within the batch measurement.
+The serial checks also matched. These samples are not a full image test.
+Across a separate comparison of eleven complete automatic and look-ahead
+frames, five of 10,994,027 output pixels differed, all on frame 52,
+with maximum absolute byte differences RGBA (0,1,1,0).
+
+Plan SHA-256: `d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b`.
+Test executable SHA-256: `d0bc7cd998430bfae2be3ee80fd0565132c646c18a4c6b3e0a8aa00c837c254a`.
+Neither method includes a visible presentation, and neither reached 2×.

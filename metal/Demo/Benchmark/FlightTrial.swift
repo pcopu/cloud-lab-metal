@@ -3,18 +3,21 @@
 private enum FlightTrial {
     static var pipelines: [String] = []
     static var selected = 0
-    static let usePair = ["pair","batch-pair"].contains(Probe.variant)
+    static var useAlternative: Bool {
+        [alternativeName,"batch-"+alternativeName].contains(Probe.variant)
+            || (Probe.variant == "pixels" && Probe.specializing)
+    }
 
     static func specialize(_ data: Data, digest: String) -> String? {
         guard let standard = FlightTrace.source(data,digest:digest),
-              Probe.digest(Data(standard.utf8)) == PairTrace.input else {
+              Probe.digest(Data(standard.utf8)) == Alternative.input else {
             Probe.fail("Unexpected first-stage source.")
         }
         let code: String
-        if usePair || (Probe.variant == "pixels" && Probe.specializing) {
-            guard let paired = PairTrace.source(standard,digest:Probe.digest)
-            else { Probe.fail("Pair transform unavailable.") }
-            code = paired
+        if useAlternative {
+            guard let derived = Alternative.source(standard,digest:Probe.digest)
+            else { Probe.fail("Alternative shader unavailable.") }
+            code = derived
         } else {
             code = standard
         }
@@ -30,10 +33,10 @@ private enum FlightTrial {
             expected = []
             count = 0
         case "pixels":
-            expected = [PairTrace.input, PairTrace.output]
+            expected = [Alternative.input, Alternative.output]
             count = 22
         default:
-            expected = [usePair ? PairTrace.output : PairTrace.input]
+            expected = [useAlternative ? Alternative.output : Alternative.input]
             count = Probe.plan.frames.count
         }
         guard pipelines == expected && selected == count else {
