@@ -35,9 +35,20 @@ enum ClearShafts {
               once("traceFrame_integrate(raysByTile[","traceFrame_integrate("+tileLoad+"raysByTile["),
               once("fragment float4 traceFrame(","fragment float4 traceFrame(device const float2* lightByTile [[buffer(2)]], ")
         else { return nil }
-        return result + "\n" + prefix + "\n" + header + "\n" + entry[cone.lowerBound..<raw.lowerBound]
-            + interval + "\n" + entry[warp.lowerBound..<bounds.lowerBound]
-            + entry[guardRange.lowerBound..<query.lowerBound] + finish
+        // Keep the stamped fragments separate. Swift's overload solver
+        // can time out on one expression mixing String and Substring.
+        result += "\n"
+        result += prefix
+        result += "\n"
+        result += header
+        result += "\n"
+        result += entry[cone.lowerBound..<raw.lowerBound]
+        result += interval
+        result += "\n"
+        result += entry[warp.lowerBound..<bounds.lowerBound]
+        result += entry[guardRange.lowerBound..<query.lowerBound]
+        result += finish
+        return result
     }
 
     // A count tracks actual 96×72×96 baked level-zero texels; read below
