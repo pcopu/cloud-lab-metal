@@ -1,3 +1,4 @@
+import { shafts } from './shaft-stage.mjs';
 import { voxels } from './voxel-stage.mjs';
 // Candidate screening only: keep original timing, readback and eligibility.
 // No active study code or unused pipelines are compiled into the demo.
@@ -14,7 +15,7 @@ export function screen(read, engine, save, mode) {
     if(code.split(from).length!==2) throw Error('Study source changed: '+from);
     code=code.replace(from,()=>to);
   }
-  const baseline = ['--atlas','--phase','--signal','--boost','--tiers','--voxels'].includes(mode) ? 'SaturatedEnvelope' : 'TraceEnvelope';
+  const baseline = ['--atlas','--phase','--signal','--boost','--tiers','--voxels','--shafts'].includes(mode) ? 'SaturatedEnvelope' : 'TraceEnvelope';
   once('let code = '+baseline+'.source(flight,digest:digest),',
        'let envelope = '+baseline+'.source(flight,digest:digest),\n              let code = ScreenLog.compileInput(envelope),');
   once('        usedEnvelope = accelerated',[
@@ -106,6 +107,15 @@ export function screen(read, engine, save, mode) {
     tiers(once);
     const cells = reuse(read,once);
     code+='\n'+cells+'\n'+read('Demo/Benchmark/ChannelTiers.swift');
+  }
+  if(mode === '--shafts') {
+    code = code.replaceAll('MarchStudy.stamps','ShaftStudy.stamps')
+      .replaceAll('MarchStudy.adjusted','ShaftStudy.adjusted');
+    once('guard Probe.digest(Data(s.utf8)) == TraceEnvelope.output,',
+         'guard Probe.digest(Data(s.utf8)) == SaturatedEnvelope.output,');
+    shafts(once);
+    const cells = reuse(read,once);
+    code+='\n'+cells+'\n'+read('Demo/Benchmark/ClearShafts.swift');
   }
   if(mode === '--voxels') {
     code = code.replaceAll('MarchStudy.stamps','VolumeStudy.stamps')

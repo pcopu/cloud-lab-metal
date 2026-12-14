@@ -605,3 +605,27 @@ Every result is within 1.2% of its same-order control. That does not
 justify adding a copy on each cold generation and up to 3,530,752
 resident bytes. The demo keeps the packed fields.
 Executable SHA-256: `68780c306609c9cb75433255941ed06ef7e6a24c813d9e30b7153e9ac5695cf0`.
+
+## Occupancy granularity and wall-blend screen
+
+Apple M2, source `c18e2d8`. All five controls matched every Entry pixel
+(10,994,027 per arm) and timed RGB witness in both orders. The initial
+report script used a 129-value near-only SHA for the new 257-value
+single endpoint table. Recreating both arrays independently confirmed
+the stale checker constant. The updated report checks the full table;
+no shader, timing, threshold or captured file changed.
+
+| 108 scored frames, FPS | Forward | Reverse |
+| --- | ---: | ---: |
+| WebKit | 53.73 | 53.97 |
+| Entry | 91.46 | 91.62 |
+| Inner | 90.39 | 90.34 |
+| Native | 91.86 | 91.63 |
+| Joined | 90.47 | 90.34 |
+| Single | 90.88 | 90.07 |
+| Detail | 90.68 | 91.31 |
+
+Native occupancy improved by less than 0.5% in both orders and required
+nearly eight times the integral-count memory. All others lost throughput.
+No production changes. Executable SHA-256:
+`d57e02b9a7bf6c0ae828d3d07613d65c1afb4f39ad450a1ae54f1c2e688b76d9`.

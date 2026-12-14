@@ -656,3 +656,30 @@ done
 
 The report checks every shader digest, allocated prefix size, endpoint
 table and selected draw. These are standalone trials, not demo defaults.
+
+## Light-shaft support screen
+
+Use `--shafts` with both stage and screen-report. The pinned Entry
+control remains unchanged. After assembly:
+
+```sh
+for a in bounds paired; do
+  ./Timing pixels "$a" >"pixels-$a.json" || exit 1
+done
+n=0
+for a in web base bounds paired paired bounds base web; do
+  n=$((n+1))
+  ./Timing "$a" >"$n-$a.json" || exit 1
+done
+```
+
+A separate integer prefix of the level-zero lighting volume counts
+red values below 255. On each tile, intersect a conservative ray cone
+with the possible support of those samples. Keep the original sun-box
+intersection, all nonzero entry offsets, and every uncertain interval.
+Outside the support, every normalized tap is 1, so its occlusion term
+is zero. The base shader, field bounds, quality and light mips stay
+intact. **bounds** uses 32 bands per tile; **paired** shares the same
+32-lane dispatch across two independent 16-band tiles. The reader checks
+the exact pipeline, actual tile/group count, and four dirty light
+generations in each process. This experiment is not a shipping path.
