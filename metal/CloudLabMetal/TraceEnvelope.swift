@@ -230,3 +230,40 @@ final class EnvelopePrograms {
     }
 }
 #endif
+
+/// On the quality-zero composite path the signed boundary value goes
+/// directly into the density mask. A proven saturated value can therefore
+/// avoid the second dependent 3D noise read; all other samples are untouched.
+enum SaturatedEnvelope {
+    static let input = TraceEnvelope.input
+    static let output = "26da6c72da5cac3675a6737d106d4102bf3b87a33e8f820208a901b651c64c83"
+
+    static func source(_ flight: String, digest: (Data) -> String) -> String? {
+        guard var code = TraceEnvelope.source(flight,digest:digest) else { return nil }
+        func once(_ key: String, _ new: String) -> Bool {
+            guard let r = code.range(of:key),
+                  code.range(of:key,range:r.upperBound..<code.endIndex) == nil else { return false }
+            code.replaceSubrange(r,with:new)
+            return true
+        }
+
+        // The second trilinear lookup contributes [-.04656,.04944]
+        // before erosion. Return a sentinel only when the NEXT operation,
+        // smoothstep, must saturate either way. Never reuse the rounded
+        // prefix for uncertain samples. Keep fine/inspection code intact.
+        guard let a = code.range(of:"float ripple=")?.upperBound,
+              let b = code.range(of:"+.096f*traceFrame_cell",range:a..<code.endIndex)?.lowerBound,
+              !code[a..<b].contains(";") else { return nil }
+        let marker = "float4 b=traceFrame_noise3("
+        let clipped = """
+        if (!fine) {
+            float prefix = \(code[a..<b]);
+            float erosion = clParams.erosion.x;
+            if (d + erosion*(prefix + 0.0496f) < -0.0185f) return -0.5f;
+            if (d + erosion*(prefix - 0.0467f) >  0.1815f) return  0.5f;
+          }
+        """
+        guard once(marker,clipped+"\n  "+marker) else { return nil }
+        return digest(Data(code.utf8)) == output ? code : nil
+    }
+}

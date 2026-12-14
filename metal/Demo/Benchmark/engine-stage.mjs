@@ -3,11 +3,13 @@
 export function observeEngine(once) {
   once('let code = FlightTrace.source(source,digest:digest),',
        'let code = FlightTrace.source(source,digest:digest),\n              Probe.digest(Data(code.utf8)) == TraceEnvelope.input,');
+  once('let code = SaturatedEnvelope.source(flight,digest:digest),',
+       'let code = SaturatedEnvelope.source(flight,digest:digest),\n              Probe.digest(Data(code.utf8)) == SaturatedEnvelope.output,');
   once('envelope = flightTrace == nil ? nil : Self.makeEnvelope(source,device,options)',[
     'let enable = Probe.variant == "regress" ? Probe.specializing : FlightTrial.useAlternative',
     '        envelope = enable && flightTrace != nil ? Self.makeEnvelope(source,device,options) : nil',
     '        guard flightTrace != nil, enable == (envelope != nil) else { Probe.fail("Missing requested engine pipeline.") }',
-    '        FlightTrial.pipelines.append(enable ? TraceEnvelope.output : TraceEnvelope.input)'
+    '        FlightTrial.pipelines.append(enable ? SaturatedEnvelope.output : TraceEnvelope.input)'
   ].join('\n'));
   once('        usedEnvelope = accelerated',[
     '        usedEnvelope = accelerated',

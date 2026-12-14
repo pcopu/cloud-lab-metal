@@ -92,7 +92,7 @@ final class Programs {
         }
         guard device.supportsFamily(.apple8),
               let flight = FlightTrace.source(source,digest:digest(source)),
-              let code = TraceEnvelope.source(flight,digest:digest),
+              let code = SaturatedEnvelope.source(flight,digest:digest),
               let lib = try? device.makeLibrary(source:code,options:options),
               let trace = try? render(lib,"traceFrame"),
               let bins = try? EnvelopePrograms(lib) else { return nil }

@@ -264,11 +264,17 @@ pixel differences; a missing pipeline or unexpected dispatch is a failed
 run, not a speed score. The live flight harness measures the actual current
 demo separately and records how often it chose the envelope pipeline.
 
+The current engine uses both the tile envelope and the conservative
+boundary shortcut below. To inspect results from the earlier bounds-only
+engine at `4436a01`, use `--bounded` instead of `--engine` in the flight
+**reader**, and append `--bounded` to the sweep reader. The readers check
+the corresponding shader identity; this is not a staging flag.
+
 ## Isolated ray-march study
 
-This is an experimental screen, **not** the shipped rendering path. Use
-a fresh directory with the same local oracle as above. The control is
-the actual 16×16 bounds pipeline. Every Metal draw must select it or
+The isolated variants are pinned to the pre-shortcut 16×16 control at
+`4436a01`. Use a fresh directory with the same local oracle as above.
+The current engine adopted only the `rim` shortcut from this study. Every Metal draw must select it or
 the exact requested variant. The four variants keep the camera,
 sampling positions and render dimensions unchanged:
 

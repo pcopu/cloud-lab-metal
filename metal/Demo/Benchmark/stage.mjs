@@ -18,15 +18,26 @@ function save(name,data) {
 const parts = ['CloudLabMetal/Scene','CloudLabMetal/Scaffold','CloudLabMetal/Frame',
   'CloudLabMetal/Device','CloudLabMetal/Rendering','CloudLabMetal/Readback',
   'Flight/Camera','Flight/Passage','Flight/RenderPassage'];
-function read(name) { return readFileSync(checkout+'metal/'+name,'utf8'); }
+// Isolated study controls remain reproducible as new winners are adopted.
+const boundsPin='4436a01804295c650ee95014188368a284a139e5';
+const singlePin='37529cfd340655104faf08c6649bd59d02410030';
+function at(pin,name) {
+  return execFileSync('git',['show',pin+':metal/'+name],{cwd:checkout,encoding:'utf8'});
+}
+function read(name) {
+  if(name==='CloudLabMetal/TraceEnvelope.swift' && !flags.includes('--engine')) return at(boundsPin,name);
+  return readFileSync(checkout+'metal/'+name,'utf8');
+}
 function once(text,pattern,patch) {
   if (text.split(pattern).length !== 2) throw Error('Source changed: '+pattern);
   return text.replace(pattern,patch);
 }
 // Historical cost/dispatch experiments use the single-step Metal control,
 // not a newer production shader silently substituted into the baseline.
-const control = name => flags.some(f=>['--engine','--screen','--tiles'].includes(f)) ? read(name+'.swift') : execFileSync('git',['show',
-  '37529cfd340655104faf08c6649bd59d02410030:metal/'+name+'.swift'],{cwd:checkout,encoding:'utf8'});
+function control(name) {
+  if(flags.includes('--engine')) return read(name+'.swift');
+  return at(flags.some(f=>['--screen','--tiles'].includes(f)) ? boundsPin : singlePin,name+'.swift');
+}
 const engine = parts.map(name=>control(name).replace(/^import CloudLabMetal[ \t]*$/gm,'')).join('\n');
 // Reuse the shipped shape builder only for the installed-app comparison.
 // Reject drift outside that method rather than comparing a hybrid baseline.

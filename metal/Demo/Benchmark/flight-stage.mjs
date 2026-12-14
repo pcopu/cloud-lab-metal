@@ -4,7 +4,7 @@ import { observeEngine } from './engine-stage.mjs';
 import { attachEnvelope } from './volume-stage.mjs';
 
 export function flightTrial(read, engine, save, candidate) {
-  const name = {pair:'PairTrace',envelope:'TraceEnvelope',near:'NearEnvelope',engine:'TraceEnvelope'}[candidate];
+  const name = {pair:'PairTrace',envelope:'TraceEnvelope',near:'NearEnvelope',engine:'SaturatedEnvelope'}[candidate];
   if (!name) throw Error('Unknown candidate');
   let code = engine + '\n' + read('Demo/Benchmark/Probe.swift');
   const once = (a,b)=>{

@@ -65,6 +65,11 @@ and all postprocessing. A field change invalidates the table even if it
 happens while inspecting another pass. The first eligible draw rebuilds
 it. The table uses 1,495,908 bytes, plus 8 bytes per screen tile.
 
+Inside the range, the first boundary sample can prove that the next
+density mask is entirely full or empty. Only in that case does the
+renderer omit the dependent noise lookup. For uncertain samples, it
+evaluates the original two reads and expression in the original order.
+
 Only the pinned composite flight shader with quality 0, no history blend
 and bounded parameters can use this path. Unrecognized source, unavailable
 pipelines or buffers, camera positions near or beyond the box and unsupported

@@ -259,3 +259,25 @@ Its p95/p99 was 14.20/15.17 ms forward, 14.20/14.86 ms reverse. All
 sampled witness bytes matched. The deferred sky and combined arms both
 changed final RGB by at most one code value, alpha unchanged.
 Executable SHA-256: `404e227403f9ac9f4e3028de60b5a172e68c23df5deec5cc9d3d654f4fd231e1`.
+
+## Isolated tile screen at 499d874
+
+These arms **do not include** the saturated-mask shortcut. They use the
+earlier 16×16 control to isolate the contribution of each change.
+The comparison used 10,994,027 pixels per arm; all sampled witnesses
+matched. Times use the same fixed workload, without the display cap.
+
+| Variant | Forward FPS | Reverse FPS | Pixels different from base |
+|---|---:|---:|---:|
+| WebKit (timing only) | 54.05 | 53.76 | Not compared |
+| Base | 72.80 | 73.40 | Reference |
+| Half-texel support | 73.93 | 73.72 | 0 |
+| Analytic, 16×16 | 72.85 | 74.63 | 0 |
+| Analytic, 32×32 | 73.96 | 73.87 | 0 |
+| Deferred sky | 73.54 | 73.42 | 147 |
+| Memoryless split | 76.30 | 76.55 | 2 |
+
+The split reduced p95/p99 to 15.42/16.11 ms and 15.39/15.99 ms.
+Two green values in frame 52 differed by one byte level. The sky-only
+arm changed RGB by at most one level. Neither changed alpha.
+Executable SHA-256: `644261f4c1496828c59bb66cae61c9d86e6e492bc579d6631b53823f08637179`.
