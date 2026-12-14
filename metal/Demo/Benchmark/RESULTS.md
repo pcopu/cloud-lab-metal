@@ -3,8 +3,8 @@
 **Current production: [Entry at 715c313](#entry-production-replay-at-715c313).**
 At 1,283 × 779, the two run orders measured 91.28 / 91.69 FPS for
 Metal against 53.76 / 53.95 for WebKit WebGL 2 (1.698× / 1.700×).
-This is offscreen render throughput. [On the physical 60 Hz panel](#real-time-presentation-with-entry-at-711a694),
-both five-second steady flights presented every refresh. Startup and
+This is offscreen render throughput. [On the physical 60 Hz panel](#integrated-delivery-replay-at-d8606f2),
+the latest steady flights presented 299 and 298 frames in five seconds. Startup and
 edits still cost multiple refreshes. Neither the 2× nor the 10×
 throughput target has been reached.
 
@@ -797,3 +797,40 @@ All eight camera replays agreed with the reference path within 8.89×10⁻¹⁶.
 Reducing the drawable pool instead was counterproductive.
 This is a presentation test, not an offscreen throughput result.
 Executable SHA-256: `be9c7366dc1fac4839a71479b25d0239c7601ffb56ac00624280c15311a74a8d`.
+
+## Integrated delivery replay at d8606f2
+
+This compares two instrumented app builds, not two queue settings. The
+original engine and clock are from 5d08556. The updated build uses Entry
+and the integrated Metal display link. A visible, isolated WebKit WebGL 2
+window supplies a third timing signal. Each ran solo for eight seconds
+at 1,283 × 779 on the same unmirrored 60 Hz, 2× built-in display, without
+screen sharing. The camera follows elapsed time, not the frame counter.
+Maximum pose error was below 8.89 × 10⁻¹⁶.
+
+| Order | Steady interval [1, 6) s | Events | Events/s | p95 / p99 / max gap (ms) | Estimated missed refreshes |
+|---:|---|---:|---:|---|---:|
+| 1 | WebKit callbacks | 233 | 46.61 | 24 / 25 / 25 | n/a |
+| 2 | Original presents | 219 | 43.89 | 33.33 / 33.33 / 33.33 | 80 |
+| 3 | Updated presents | 299 | 59.80 | 16.67 / 16.67 / 33.33 | 1 |
+| 4 | Updated presents | 298 | 59.60 | 16.67 / 16.67 / 33.33 | 2 |
+| 5 | Original presents | 187 | 37.33 | 33.33 / 33.33 / 33.33 | 113 |
+| 6 | WebKit callbacks | 169 | 33.74 | 31 / 33 / 33 | n/a |
+
+Rates use the elapsed span of observed events. Both endpoints of each
+gap must lie inside the steady window. Browser callbacks are not physical
+presents. Neither signal measures unthrottled rendering throughput.
+
+The updated build had no busy skips during steady flight. Across all
+eight seconds it presented 476 frames in each run, with 2 / 3 unpresented
+drawables and 2 / 2 busy skips. One unpresented drawable in the reverse
+run fell inside the steady interval. First presentation took 66.57 /
+66.50 ms. The seed and light edits both took 83.21 / 83.14 ms to appear.
+Steady callback-to-presentation delay (median) was 66.64 / 66.63 ms,
+versus 61.44 / 82.79 ms with the original. The isolated queue experiment's
+50 ms median therefore did not repeat here. Frame pacing improved in both
+orders; latency did not. This is not end-to-end input latency.
+
+Executable SHA-256:
+- Original: `17671e8b3f983a9a8606aca42317ae0fb4a2909dbbee8d8a928b7baa1d67280a`
+- Updated: `db9530d08b9a4cf17882816e0c92fbe9eaada0454ba60be453c19120d5666a25`
