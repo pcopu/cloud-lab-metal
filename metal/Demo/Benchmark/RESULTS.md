@@ -75,3 +75,35 @@ Metal rates use real drawable presentation timestamps. WebKit rates use JavaScri
 The original loop spent up to 29.46 ms waiting for a drawable and allocating its extra presentation command buffer. The specialized loop's p95 acquisition time was 1.19 / 1.52 ms, though occasional waits still exceeded 17 ms. The latter loop's slower gaps did not consistently coincide with acquisition stalls. Timing the renderer requires more than measuring CPU submission.
 
 This fixed-index replay advances to the next camera pose only when a draw is submitted. It isolates the presentation loops, not elapsed-time animation or the exact installed app. The Metal arms share an engine. See [reproduction](README.md#visible-scheduling) with the `special` variant. Timing executable SHA-256: `964a757bcb53a20e19e8bf0ffbc0c108de235c795a0647a7099942b6a9a45014`.
+
+## Elapsed-time flight and interaction
+
+[Replay instructions](README.md#real-time-flight-and-transitions). Testing the two complete native paths, not just the scheduling loops, produced **51.77 / 52.17 presented FPS** in place of 46.71 / 45.86. Estimated missed refresh slots fell from 136 to 80 across the two steady sections. Both paths still sometimes take two refreshes to show a frame. A 60 Hz display cannot measure a 2× gain over a 46 FPS starting point.
+
+Each of these six independent eight-second flights ran on the same physical screen at the draw size above, with real elapsed-time Passage movement. Before used the first demo sources at `5d08556`; After used the updated formation, render, scheduling and automatic specialization paths. Both were instrumented rebuilds, **not** changes to the installed app. The generated pose for every recorded camera time matched the original browser camera within 8.9 × 10⁻¹⁶ per component. After automatically used the faster pipeline for 424/424 and 426/426 submissions, including the seed and lighting changes.
+
+| Order | Signal | Rate/s | p50 / p95 / p99 ms | Busy ticks | Missed slots | Mean camera-step error¹ ms |
+| ---: | --- | ---: | --- | ---: | ---: | ---: |
+| 1 | WebKit callback | 46.26 | 22 / 24 / 25 | n/a | n/a | n/a |
+| 2 | Before present | 46.71 | 16.67 / 33.33 / 33.33 | 67 | 66 | 8.13 |
+| 3 | After present | 51.77 | 16.67 / 33.33 / 33.33 | 40 | 41 | 5.30 |
+| 4 | After present | 52.17 | 16.67 / 33.33 / 33.33 | 39 | 39 | 5.00 |
+| 5 | Before present | 45.86 | 16.67 / 33.33 / 33.33 | 70 | 70 | 9.98 |
+| 6 | WebKit callback | 45.93 | 22 / 25 / 25 | n/a | n/a | n/a |
+
+1. Mean absolute difference between elapsed simulation time and elapsed presentation time over each pair of delivered poses. This is not a camera position error. The p99 error on the updated path was still 16.67 ms in both orders. WebKit's actual presentation times are not observable here.
+
+Both interval endpoints must fall within [1 s, 6 s). Every row had zero steady gaps over 40 ms and zero over 50 ms. No submitted native draw in this window was dropped. All native runs had 300 scheduled callbacks in this window, zero failed drawable acquisitions and zero clock clamps. Busy ticks are counted at callback entry, not at delivery. The gaps crossing the start/end boundaries, excluded from steady interval statistics, were 33.33/33.33 ms Before and 16.67/16.67 ms After in each order. The two WebKit runs crossed at 23/21 and 25/21 ms.
+
+The updated path's 80 two-refresh gaps had at most 1.14 ms of drawable acquisition on the arriving frame, despite an acquisition p95 near 17 ms across **all** steady frames. Longer gaps tracked GPU time more strongly than acquisition time (Pearson +0.43/+0.44 vs −0.13/−0.16). CPU submission excluding acquisition took under 0.1 ms at p95. These are associations, not a claim that the render queue or acquisition can never stall. Overlapping command-buffer durations must not be summed to estimate throughput.
+
+| Native run | Setup ms | First visible ms | Cold drops | Seed to visible ms | Light to visible ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Before, forward | 383.21 | 141.78 | 2 | 91.76 | 75.09 |
+| After, forward | 136.28 | 112.60 | 1 | 95.91 | 79.24 |
+| After, reverse | 10.97 | 122.03 | 1 | 88.67 | 72.00 |
+| Before, reverse | 7.11 | 134.09 | 2 | 100.74 | 84.07 |
+
+First visible is measured from the first callback, separately from setup. The seed changes at 6 seconds and the light at 7 seconds. Neither transition consistently reached the display sooner. WebKit's next callbacks after initial draw, seed and light came at 96/37/36 ms and 103/50/24 ms respectively, **not** equivalent to native delivery latency. Native p95 callback-to-present latency was 77.06/87.27 ms Before and 82.81/82.81 ms After. Higher throughput did not guarantee lower input latency.
+
+Plan SHA-256: `d4e73dd0b70feed166b2a67a9920f0e2e597c2c24913f41405d855e08f7bf34b`. Uninstrumented engine-source hashes: Before `a8a0d1e83d670387411f8b89c235294bb57d875c229ff04e56421e2e0ad8a85f`, After `4b09046a5280337b6186009aaf2816554653bcf9ad37445aff99d6d1f8c5de55`.
