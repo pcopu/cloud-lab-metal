@@ -834,3 +834,28 @@ orders; latency did not. This is not end-to-end input latency.
 Executable SHA-256:
 - Original: `17671e8b3f983a9a8606aca42317ae0fb4a2909dbbee8d8a928b7baa1d67280a`
 - Updated: `db9530d08b9a4cf17882816e0c92fbe9eaada0454ba60be453c19120d5666a25`
+
+### Camera timing across actual deliveries
+
+On a steady 60 Hz display, an authored flight normally advances by about
+16.67 ms between displayed frames. A 33.33 ms presentation gap followed
+by a 33.33 ms camera step means a missed refresh, not a second clock
+error. A 16.67 ms step across the same gap means the camera advanced
+less than the display time that elapsed.
+
+For the integrated replay above, count an interval as a motion mismatch
+when its camera advance differs from its presentation gap by more than
+half a nominal refresh. Exclude dropped drawables and both window edges.
+Count unusually long gaps separately (at least 1.5 refreshes).
+
+| Arm | Motion mismatches / intervals | Long gaps | Long gaps where both adjacent GPU durations fit one refresh |
+|---|---:|---:|---:|
+| Original, forward | 145 / 218 | 80 | 0 |
+| Updated, forward | 1 / 298 | 1 | 1 |
+| Updated, reverse | 1 / 297 | 2 | 2 |
+| Original, reverse | 51 / 186 | 113 | 0 |
+
+All three remaining long gaps were 33.33 ms. The adjacent commands took
+14.51–15.33 ms of GPU time. This does not establish why a display deadline
+was missed: command start, queueing and compositing still matter. No
+physical camera timing is inferred from the WebKit callback series.

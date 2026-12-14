@@ -51,6 +51,36 @@ function stats(values) {
 
 const delta = (rows,fn)=>rows.slice(1).map((v,i)=>fn(v,rows[i]));
 
+// Use only delivered frames, not callback counts. A long presentation gap
+// and an incorrect motion step are different observations. The two adjacent
+// command durations do not account for time in the compositor or queue.
+function presentationPacing(arrivals, hz) {
+  if (!(hz>0) || arrivals.length<2) return null;
+  const budget = 1000/hz;
+  let missed = 0, phaseSlip = 0, bothWithin = 0, eitherOver = 0, unknown = 0;
+  let delayedMotion = 0;
+  for (let i=1;i<arrivals.length;i++) {
+    const a=arrivals[i-1], b=arrivals[i];
+    const display = b.present-a.present;
+    const camera = (b.cameraTime-a.cameraTime)*1000;
+    const drift = Math.abs(display-camera)>budget/2;
+    if (drift) phaseSlip++;
+    if (display<1.5*budget) continue;
+    missed++;
+    if (drift) delayedMotion++;
+    if (![a.gpu,b.gpu].every(t=>finite(t) && t>0)) unknown++;
+    else if (Math.max(a.gpu,b.gpu)>budget) eitherOver++;
+    else bothWithin++;
+  }
+  return {
+    refreshMS:budget, intervals:arrivals.length-1,
+    cameraMismatchOverHalfRefresh:phaseSlip,
+    gapsAtLeastOneAndHalfRefreshes:missed,
+    cameraMismatchesInsideThoseGaps:delayedMotion,
+    adjacentGPU:{bothWithinRefresh:bothWithin, eitherOverRefresh:eitherOver, unknown}
+  };
+}
+
 export function summarize(run) {
   const rows = run.records;
   const web = run.backend==='WebGL2/WebKit';
@@ -130,6 +160,7 @@ export function summarize(run) {
       stallsOver50ms:intervals.filter(t=>t>50).length,stallsOver100ms:intervals.filter(t=>t>100).length,
       estimatedMissed60Hz:lost(60),estimatedMissedAtMaximum:run.nominalHz>0?lost(run.nominalHz):null,
       cameraStepMS:stats(gap),cameraStepKM:stats(delta(arrivals,distance)),
+      presentationPacing:web?null:presentationPacing(arrivals,run.nominalHz),
       cameraVsSignalMS:stats(gap.map((t,i)=>Math.abs(t-intervals[i]))),
       submit:numeric('submit'),
       // A supplied drawable is already available at callback entry. No
