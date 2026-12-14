@@ -629,3 +629,33 @@ Native occupancy improved by less than 0.5% in both orders and required
 nearly eight times the integral-count memory. All others lost throughput.
 No production changes. Executable SHA-256:
 `d57e02b9a7bf6c0ae828d3d07613d65c1afb4f39ad450a1ae54f1c2e688b76d9`.
+
+## Light-shaft support study
+
+Apple M2, source `01163ee`. The first source adapter in `8e84940`
+hit a Swift 6.4 type-check timeout before any draw. Splitting its long
+string concatenation left all three compiled input hashes unchanged.
+Both variants matched the complete eleven-frame image check and every
+timed RGB witness. Each built the light prefix four times and covered
+492,156 tiles in the full timing plan. Bounds used 492,156 threadgroups,
+Paired used 249,116.
+
+| Path | Forward FPS | Reverse FPS | p95 ms, forward / reverse |
+| --- | ---: | ---: | ---: |
+| WebKit | 54.00 | 53.89 | 22 / 22 |
+| Entry | 90.97 | 91.46 | 13.87 / 13.71 |
+| Bounds | 92.68 | 92.62 | 13.68 / 13.65 |
+| Paired | 92.55 | 92.75 | 13.63 / 13.55 |
+
+Cold wall time (first draw / seed / light-only / reset, in ms):
+
+| Path | Forward | Reverse |
+| --- | --- | --- |
+| WebKit | 66 / 55 / 23 / 33 | 72 / 36 / 22 / 33 |
+| Entry | 34.84 / 25.89 / 16.59 / 26.45 | 39.72 / 25.26 / 14.25 / 23.28 |
+| Bounds | 38.75 / 25.16 / 14.38 / 24.57 | 36.39 / 25.09 / 14.57 / 23.36 |
+| Paired | 42.63 / 25.39 / 14.39 / 23.74 | 35.79 / 26.55 / 14.61 / 24.60 |
+
+The warm gain is small but positive in both orders. It is not yet a
+full-sequence proof of equivalence or a production result. Executable
+SHA-256: `8d8999c48613f425ed3bd478e6ca399977d22e3e014124c89d984ce054b03697`.

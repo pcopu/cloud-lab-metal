@@ -83,6 +83,14 @@ const signal = {
   singletrim:'0a1a0337f9a195256fa4d9dc2d0486d2d75c8da2967b6e053ea700fd327151c3'
 };
 import { boost } from './boost-stamps.mjs';
+const filters = {
+  base:'9da3507e1505ad297100cdf4f280deaa20a15c296c8b2f9db7f6e70825e2c89c',
+  static:'a0d835953d436319e33ef4195e6ca4bd9b5cdc0968cc92141273170ece48bc6d',
+  level:'b08ca119f162814b408de2517034d1a89feae2189f344ec07dbe961b02d0418f',
+  nearest:'dcbea56e0337c9fd8e4337ef46eadf82c733b52a2374554bccdfa960c9f68f7a',
+  compact:'9da3507e1505ad297100cdf4f280deaa20a15c296c8b2f9db7f6e70825e2c89c',
+  both:'b08ca119f162814b408de2517034d1a89feae2189f344ec07dbe961b02d0418f'
+};
 const shafts = {
   base:'9da3507e1505ad297100cdf4f280deaa20a15c296c8b2f9db7f6e70825e2c89c',
   bounds:'06af2395827eb0068041efd8ec7a8ab5d9e4e0da0d6c6b94e20ad84fec7fd2b6',
@@ -103,8 +111,8 @@ const tiers = {
   both:'1da47c35bedc1e1e577494c4bf5ff562bb0c8ab64e4cf3ec9cc10960d87b9626'
 };
 const root=process.argv[2];
-assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase','--signal','--boost','--tiers','--voxels','--shafts'].includes(process.argv[3]));
-const stamps=({'--shafts':shafts,'--voxels':voxels,'--tiers':tiers,'--boost':boost,'--signal':signal,'--phase':phase,'--atlas':atlas,'--flow':flow,'--bounds':bounds,'--grid':grids,'--fusion':combined,'--tiles':second})[process.argv[3]]??first;
+assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase','--signal','--boost','--tiers','--voxels','--shafts','--filters'].includes(process.argv[3]));
+const stamps=({'--filters':filters,'--shafts':shafts,'--voxels':voxels,'--tiers':tiers,'--boost':boost,'--signal':signal,'--phase':phase,'--atlas':atlas,'--flow':flow,'--bounds':bounds,'--grid':grids,'--fusion':combined,'--tiles':second})[process.argv[3]]??first;
 const plan='d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b';
 function read(name,expected) {
   const data=JSON.parse(readFileSync(join(root,name+'.json')));
@@ -118,6 +126,12 @@ function read(name,expected) {
     assert.equal(data.endpoints,active ? (single ?
       '927b26a80eedcfaf3e89af0cfc294ff18d7a0b3140a2c46dc18071a2cbd3db7d' :
       '1065c22709b7b617e035baeb943976086e8e05e89f187a2f92e574adfb77f403') : '');
+  }
+  if (stamps === filters) {
+    const mode=name.split('-').at(-1);
+    const levels=expected.map(()=> 'default');
+    if (mode==='compact'||mode==='both') levels[levels.length-1]='size';
+    assert.deepEqual(data.levels,levels);
   }
   if (stamps === shafts) {
     const [w,h]=[Math.ceil(1283/16),Math.ceil(779/16)];

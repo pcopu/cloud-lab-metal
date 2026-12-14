@@ -683,3 +683,30 @@ intact. **bounds** uses 32 bands per tile; **paired** shares the same
 32-lane dispatch across two independent 16-band tiles. The reader checks
 the exact pipeline, actual tile/group count, and four dirty light
 generations in each process. This experiment is not a shipping path.
+
+## Constant sampler and compiler study
+
+Use `--filters` with both stage and screen-report. The Entry admission
+guard rejects mirror-repeat formations. This study changes which Metal
+sampler supplies the same normalized, clamped, spatially linear reads.
+It does not quantize any coordinate, lower a level or drop a tap.
+
+```sh
+for a in static level nearest compact both; do
+  ./Timing pixels "$a" >"pixels-$a.json" || exit 1
+done
+n=0
+for a in web base static level nearest compact both both compact nearest level static base web; do
+  n=$((n+1))
+  ./Timing "$a" >"$n-$a.json" || exit 1
+done
+```
+
+**static** makes the existing linear mip sampler constant. **level**
+additionally uses a single-level sampler on explicit zero-LOD sites.
+**nearest** also uses nearest-mip selection at exactly 2.0; interpolation
+within that mip remains linear. All retain linear mip blending at 3.6.
+**compact** and **both** pass the byte-identical base and level sources,
+respectively, to [Apple's size-oriented compiler option](https://developer.apple.com/documentation/metal/mtllibraryoptimizationlevel/size).
+The report verifies the effective optimization level and exact shader
+digest independently. All changes are limited to the study library.
