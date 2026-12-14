@@ -38,6 +38,8 @@ scaffold = replace(scaffold,'    return Scaffold(clouds[key]!, seed).finish(key)
   '    return Scaffold(model,seed).finish(rows)'
 ].join('\n'));
 const frame = cloud('Frame').replace(/\bSlot\b/g,'Uniform').replace(/slot\.rawValue/g,'slot.location');
+const envelope = cloud('TraceEnvelope').replace(/\bSlot\b/g,'Uniform')
+  .replace('k.rawValue','k.location').replace('Uniform.resolution.rawValue','Uniform.resolution.location');
 const rendering = replace(cloud('Rendering'),'let fresh = buildForm(','let fresh = try buildForm(');
 let main = replace(demo('Main'),'        do { try show() }',[
   '        guard SelectSource.open() else { NSApp.terminate(nil); return }',
@@ -53,7 +55,7 @@ main = replace(main,'            do { try verify() } catch {',[
   '            } catch {'
 ].join('\n'));
 const swift = [compiled,local('Inputs.swift'),local('Reader.swift'),local('Select.swift'),
-  schema[0],scaffold,frame,cloud('Device'),rendering,cloud('Readback'),
+  schema[0],scaffold,frame,envelope,cloud('Device'),rendering,cloud('Readback'),
   flight('Camera'),flight('Passage'),flight('RenderPassage'),
   demo('Playback'),demo('Studio'),demo('Sky'),main].join('\n');
 const info = replace(read('Demo/Info.plist'),'Cloud Lab reference by Lovis Odin. Private local build.',

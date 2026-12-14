@@ -83,6 +83,11 @@ export function summarize(run) {
     assert(!web && Number.isInteger(specialized) && specialized>=0 && specialized<=submits);
     if(run.source==='Before') assert.equal(specialized,0);
   }
+  const envelope=run.envelopeSubmissions??null;
+  if(envelope!==null) {
+    assert(!web && specialized!==null && Number.isInteger(envelope) && envelope>=0 && envelope<=specialized);
+    if(run.source==='Before') assert.equal(envelope,0);
+  }
   const delivered = rows.filter(displayed);
   const elapsed = v=>stamp(v)-first;
   assert(delivered.every((v,i)=>!i||elapsed(v)>=elapsed(delivered[i-1])),
@@ -145,7 +150,7 @@ export function summarize(run) {
   }
   return {signal:run.signal,timingBasis:web?'callback entry (proxy)':'actual drawable presentation',
     device:run.device,source:run.source,engine:run.engine,setup:run.ready,
-    submits,specialized,cameraMaxError,elapsed:run.ended,simulated:rows.at(-1).time*1000,
+    submits,specialized,envelope,cameraMaxError,elapsed:run.ended,simulated:rows.at(-1).time*1000,
     deadlineOverrun:run.ended-stop,lastCallbackGap:run.ended-(rows.at(-1).wall-first),
     first:transition(0,warmup),steady:range(warmup,seedAt),
     seed:transition(seedAt,lightAt),light:transition(lightAt,stop),all:range(0,stop)};

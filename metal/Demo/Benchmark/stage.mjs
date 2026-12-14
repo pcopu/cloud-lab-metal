@@ -8,7 +8,7 @@ import { checkout, digest } from '../../tools/pin.mjs';
 
 const target = process.argv[2] ?? '.parity/timing';
 const flags = process.argv.slice(3);
-if (flags.length>1 || flags.some(arg=>!['--display','--stages','--flight','--envelope','--near'].includes(arg))) throw Error('Choose at most one timing mode');
+if (flags.length>1 || flags.some(arg=>!['--display','--stages','--flight','--envelope','--near','--engine'].includes(arg))) throw Error('Choose at most one timing mode');
 mkdirSync(target,{recursive:true});
 const output = [];
 function save(name,data) {
@@ -23,7 +23,11 @@ function once(text,pattern,patch) {
   if (text.split(pattern).length !== 2) throw Error('Source changed: '+pattern);
   return text.replace(pattern,patch);
 }
-const engine = parts.map(name=>read(name+'.swift').replace(/^import CloudLabMetal[ \t]*$/gm,'')).join('\n');
+// Historical cost/dispatch experiments use the single-step Metal control,
+// not a newer production shader silently substituted into the baseline.
+const control = name => flags.includes('--engine') ? read(name+'.swift') : execFileSync('git',['show',
+  '37529cfd340655104faf08c6649bd59d02410030:metal/'+name+'.swift'],{cwd:checkout,encoding:'utf8'});
+const engine = parts.map(name=>control(name).replace(/^import CloudLabMetal[ \t]*$/gm,'')).join('\n');
 // Reuse the shipped shape builder only for the installed-app comparison.
 // Reject drift outside that method rather than comparing a hybrid baseline.
 const baseline = file => execFileSync('git',['show',
@@ -34,7 +38,7 @@ function shape(source) {
   if(begin<0 || end<=begin) throw Error('Scaffold changed');
   return {puff:source.slice(begin,end),other:source.slice(0,begin)+source.slice(end)};
 }
-const now = shape(read('CloudLabMetal/Scaffold.swift'));
+const now = shape(control('CloudLabMetal/Scaffold'));
 const before = shape(baseline('CloudLabMetal/Scaffold.swift'));
 if (now.other !== before.other) throw Error('Refresh the installed app comparison');
 const old = once(before.puff,'func _puff(','private func installedPuff(');
@@ -52,7 +56,7 @@ const paired = once(engine,now.puff,old+current);
 const fixed = once(paired,'flightTrace = Self.makeFlightTrace(source,device,options)','flightTrace = nil');
 const instrumented = once(fixed,'try CloudResource.data("CloudLab.metal.txt")',
     'try Probe.source(CloudResource.data("CloudLab.metal.txt"))');
-const trial = {'--flight':'pair','--envelope':'envelope','--near':'near'}[flags[0]];
+const trial = {'--flight':'pair','--envelope':'envelope','--near':'near','--engine':'engine'}[flags[0]];
 if (trial) {
   const { flightTrial } = await import('./flight-stage.mjs');
   flightTrial(read,paired,save,trial);

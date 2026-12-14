@@ -23,6 +23,8 @@ final class Programs {
     let field, light: MTLComputePipelineState
     let trace, points, lens, probe: MTLRenderPipelineState
     private let flightTrace: MTLRenderPipelineState?
+    typealias EmptyRange = (trace: MTLRenderPipelineState, bins: EnvelopePrograms)
+    let envelope: EmptyRange?
     let bounded, mirrored: MTLSamplerState
     private let library: MTLLibrary
     private var blueFirst: MTLRenderPipelineState?
@@ -63,6 +65,7 @@ final class Programs {
         light = try kernel("bakeLight")
         trace = try Self.render(lib,"traceFrame")
         flightTrace = Self.makeFlightTrace(source,device,options)
+        envelope = flightTrace == nil ? nil : Self.makeEnvelope(source,device,options)
         points = try Self.render(lib,"pointFragment",points:true)
         lens = try Self.render(lib,"finishFrame")
         probe = try Self.render(lib,"sampleProfile")
@@ -78,6 +81,22 @@ final class Programs {
         guard let code = FlightTrace.source(source,digest:digest),
               let specialized = try? device.makeLibrary(source:code,options:options) else { return nil }
         return try? render(specialized,"traceFrame")
+    }
+
+    // Keep the single-step path as a fallback, including for devices where
+    // the extra compute pipeline is unavailable. Never compile during a draw.
+    private static func makeEnvelope(_ source: Data, _ device: MTLDevice,
+                                     _ options: MTLCompileOptions) -> EmptyRange? {
+        func digest(_ bytes: Data) -> String {
+            SHA256.hash(data:bytes).map { String(format:"%02x",$0) }.joined()
+        }
+        guard device.supportsFamily(.apple8),
+              let flight = FlightTrace.source(source,digest:digest(source)),
+              let code = TraceEnvelope.source(flight,digest:digest),
+              let lib = try? device.makeLibrary(source:code,options:options),
+              let trace = try? render(lib,"traceFrame"),
+              let bins = try? EnvelopePrograms(lib) else { return nil }
+        return (trace,bins)
     }
 
     func tracePipeline(_ args: [SIMD4<Float>]) -> MTLRenderPipelineState {
@@ -132,6 +151,8 @@ final class Resources {
     var last: MTLCommandBuffer?
     var draws: [DrawRecord] = []
     var written = 0
+    var envelopeCurrent = false
+    var usedEnvelope = false
     var volumeSampler: MTLSamplerState { decks ? programs.mirrored : programs.bounded }
 
     init(_ device: MTLDevice, queue: MTLCommandQueue?) throws {

@@ -95,6 +95,7 @@ final class Live {
     private var trace = PassageTrace()
     private var screen: NSScreen?
     private var flightFrames = 0
+    private var boundedFrames = 0
     private var ready = 0.0
     private var deviceName = ""
     private var pending: [Int:MTLCommandBuffer] = [:]
@@ -155,7 +156,8 @@ final class Live {
         }
     }
 
-    func submitted(_ command: MTLCommandBuffer?, flight: Bool) {
+    func submitted(_ command: MTLCommandBuffer?, flight: Bool, envelope: Bool) {
+        if envelope { boundedFrames += 1 }
         if flight { flightFrames += 1 }
         guard let command else { Probe.fail("Missing submitted Metal buffer.") }
         let index = trace.samples.count-1
@@ -181,7 +183,7 @@ final class Live {
             let rows = try JSONSerialization.jsonObject(with:JSONEncoder().encode(trace.samples))
             try report(["backend":"Metal","device":deviceName,"ready":ready,"signal":"presentedTime",
                         "ended":ended,"scale":panel.backingScaleFactor,
-                        "specializedSubmissions":flightFrames,"records":rows])
+                        "specializedSubmissions":flightFrames,"envelopeSubmissions":boundedFrames,"records":rows])
         } catch { Probe.fail(error.localizedDescription) }
     }
 

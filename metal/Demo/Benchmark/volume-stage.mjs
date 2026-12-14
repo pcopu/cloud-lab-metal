@@ -18,6 +18,7 @@ export function attachEnvelope(once) {
   once('let target = images[frame.writeIndex]\n        let render = try encoder(command,target)',
        ['let target = images[frame.writeIndex]',
         '        let ranges = try programs.envelope?.encode(on:command,args:args,field:field,rebuild:frame.fieldDirty)',
+        '        if programs.envelope != nil && ranges == nil { Probe.fail("Draw outside envelope bounds.") }',
         '        let render = try encoder(command,target)',
         '        if let ranges { render.setFragmentBuffer(ranges,offset:0,index:1) }'].join('\n'));
 }

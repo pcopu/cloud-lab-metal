@@ -151,3 +151,41 @@ with maximum absolute byte differences RGBA (0,1,1,0).
 Plan SHA-256: `d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b`.
 Test executable SHA-256: `d0bc7cd998430bfae2be3ee80fd0565132c646c18a4c6b3e0a8aa00c837c254a`.
 Neither method includes a visible presentation, and neither reached 2×.
+
+## Conservative empty-space bounds on Apple M2
+
+The [volume experiment](README.md#conservative-volume-envelope-experiment)
+at `4baf5bb` kept the same 1,283 × 779 flight, poses, lighting, seed,
+history and full resolution. Each rate covers 108 steady frames after
+separate cold and warmup frames. The extra table and tile passes are
+included where used. The control is the previous automatic single-step
+path, not the original generic renderer.
+
+| Method | Order | WebKit FPS | Single-step FPS | Bounds FPS | Bounds / WebKit |
+|---|---|---:|---:|---:|---:|
+| Serial | Forward | 53.84 | 60.62 | 73.50 | 1.365× |
+| Serial | Reverse | 54.00 | 60.68 | 73.43 | 1.360× |
+| Batch | Forward | 55.47 | 62.05 | 74.65 | 1.346× |
+| Batch | Reverse | 55.13 | 61.74 | 75.49 | 1.369× |
+
+Bounds serial p95/p99 was 17.21/17.30 ms forward and 17.24/17.50 ms
+reverse. The three sections varied substantially: 69.84, 60.78, 99.55
+FPS forward and 69.67, 60.84, 99.31 FPS reverse. All 124 sampled frame
+witnesses agreed across arms in each method. In a separate full-image
+comparison against single-step Metal, **0 of 10,994,027 pixels** differed
+across 11 frames. This is not a claim of bit identity with WebKit.
+Test executable SHA-256: `ff9c0867ba1c53321c4c23b2db91cf782e24b5a080d41dcf817cf60d3b803064`.
+
+### Rejected alternative: advance near steps per tile
+
+At `a788ebf` the near-step variant reached 73.79/73.87 FPS serial
+versus 53.84/53.41 WebKit and 60.04/60.13 single-step Metal. Its
+76.62/76.50 FPS batch compared with 55.16/55.07 WebKit. But serial
+p95/p99 reached 17.15/18.13 and 17.10/18.05 ms, and **1,811** of
+10,994,027 pixels differed on six frames despite all witnesses matching.
+The maximum absolute byte differences were RGBA (1,1,1,0). The small
+speed gain did not justify moving the recurrence across stages. The
+library uses the original per-pixel recurrence. Neither variant reached
+twice the browser throughput; these offscreen results do not measure
+display refresh or dropped presentations.
+Test executable SHA-256: `d65c3e47bef10ab8830f6f05fd5f3a8800391262d76ebe0634b37cdc43677e93`.

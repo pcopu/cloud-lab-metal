@@ -21,7 +21,7 @@ const swift = [];
 // metadata, Git history, dependency folders or unrelated files enter a bundle.
 const files = [
   'CloudLabMetal/Generated/Catalog','CloudLabMetal/Generated/Recipes','CloudLabMetal/Generated/ShaderABI',
-  'CloudLabMetal/Scene','CloudLabMetal/Scaffold','CloudLabMetal/Frame','CloudLabMetal/Device',
+  'CloudLabMetal/Scene','CloudLabMetal/Scaffold','CloudLabMetal/Frame','CloudLabMetal/TraceEnvelope','CloudLabMetal/Device',
   'CloudLabMetal/Rendering','CloudLabMetal/Readback','Flight/Generated/Paths','Flight/Camera',
   'Flight/Passage','Flight/RenderPassage','Validation/Generated/CaptureBuild','Validation/Capture',
   'Validation/Replay','Validation/HostCheck','Validation/MetalCheck','Check/main'

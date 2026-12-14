@@ -206,8 +206,11 @@ Repeat the flight recipe in a **fresh directory**, replacing the stage
 flag `--flight` with `--envelope`, both occurrences of `pair` in the
 loop with `envelope`, and adding `--envelope` **after** the directory in
 the report command. The same standard automatic Metal pipeline and
-WebKit frames remain the controls. This test does not enable the
-optimization in the library or demo.
+WebKit frames remain the controls. These historical cost, display, stage
+and dispatch experiments pin their Metal control to `37529cf`. This
+keeps their baseline reproducible after production changes. The
+current library uses the guarded envelope path on eligible draws, not
+the experimental near-step recurrence below.
 
 On a field rebuild, the extra compute pass reads the actual quantized
 red channel and marks 2×2×2 bricks with any value at least 0.30. The
@@ -235,3 +238,28 @@ step (0.0341) covers the box in fewer than 530 iterations, below the
 unchanged 1024-step ceiling. This removes a branch from every pixel's
 ray loop. Keep checking full images: moving the recurrence across shader
 stages could affect compiler rounding.
+
+## Current engine and fallback verification
+
+Use the automatic dispatch recipe in a fresh directory with `--engine`
+for staging, `engine` instead of both `pair` entries, and `--engine`
+after the report directory. This builds the **current** library for both
+Metal arms. The control withholds the optional range pipeline; the other
+arm must actually select it for every draw. Run this separate check with
+the same executable, never inside a timed pass:
+
+```sh
+(cd .parity/engine && ./Timing regress > regression.json)
+node metal/Demo/Benchmark/sweep-report.mjs .parity/engine/regression.json
+```
+
+Here `.parity/engine` is the fresh directory used for staging and assembly.
+The sweep compares all final and history pixels on the 124 full-size
+flight frames plus 69 mixed draws. It covers mode changes, seed and
+lighting edits, eligibility boundaries, history resets and blends, a
+field rebuilt on the fallback path, resizes, cloud families and all six
+routes. The reader requires an independent 193-draw dispatch/cache
+fingerprint (145 accelerated draws and 48 fallbacks). Status 2 reports
+pixel differences; a missing pipeline or unexpected dispatch is a failed
+run, not a speed score. The live flight harness measures the actual current
+demo separately and records how often it chose the envelope pipeline.

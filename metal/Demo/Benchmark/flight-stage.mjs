@@ -1,20 +1,25 @@
 // Use production dispatch only. The adapter records which pipelines were
 // created and how many draws actually selected them, including warmup.
+import { observeEngine } from './engine-stage.mjs';
 import { attachEnvelope } from './volume-stage.mjs';
 
 export function flightTrial(read, engine, save, candidate) {
-  const name = {pair:'PairTrace',envelope:'TraceEnvelope',near:'TraceEnvelope'}[candidate];
+  const name = {pair:'PairTrace',envelope:'TraceEnvelope',near:'NearEnvelope',engine:'TraceEnvelope'}[candidate];
   if (!name) throw Error('Unknown candidate');
   let code = engine + '\n' + read('Demo/Benchmark/Probe.swift');
   const once = (a,b)=>{
     if(code.split(a).length!==2) throw Error('Flight source changed: '+a);
     code=code.replace(a,()=>b);
   };
-  if (name === "TraceEnvelope") attachEnvelope(once);
-  once('let code = FlightTrace.source(source,digest:digest)',
-       'let code = FlightTrial.specialize(source,digest:digest)');
-  once('if let flightTrace, FlightTrace.matches(args) { return flightTrace }',
-       'if let flightTrace, FlightTrace.matches(args) { FlightTrial.selected += 1; return flightTrace }');
+  if (candidate === 'engine') {
+    observeEngine(once);
+  } else {
+    if (candidate !== 'pair') attachEnvelope(once);
+    once('let code = FlightTrace.source(source,digest:digest)',
+         'let code = FlightTrial.specialize(source,digest:digest)');
+    once('if let flightTrace, FlightTrace.matches(args) { return flightTrace }',
+         'if let flightTrace, FlightTrace.matches(args) { FlightTrial.selected += 1; return flightTrace }');
+  }
   once('var result = report',[
     'FlightTrial.validate()','        var result = report',
     '        result["selected"] = FlightTrial.selected',
@@ -28,7 +33,11 @@ export function flightTrial(read, engine, save, candidate) {
        'case "auto","'+candidate+'": try Probe.metal(device)\n                case "batch-auto","batch-'+candidate+'": try FlightTrial.batch(device)');
   once('Choose web, metal, special or pixels.','Choose web, auto, '+candidate+' or pixels. Use batch- prefix except on pixels.');
   const aliases='private typealias Alternative = '+name+'\nprivate let alternativeName = "'+candidate+'"';
-  save('Timing.swift',[code, read('Demo/Benchmark/'+name+'.swift'),aliases,read('Demo/Benchmark/FlightTrial.swift')].join('\n'));
+  const sources = candidate === 'pair' ? [read('Demo/Benchmark/PairTrace.swift')] :
+    [read('CloudLabMetal/TraceEnvelope.swift')];
+  if (candidate === 'near') sources.push(read('Demo/Benchmark/TraceEnvelope.swift'));
+  if (candidate === 'engine') sources.push(read('Demo/Benchmark/EngineSweep.swift'));
+  save('Timing.swift',[code,...sources,aliases,read('Demo/Benchmark/FlightTrial.swift')].join('\n'));
   save('Web.js',['if (/*BATCH*/false) {',read('Demo/Benchmark/Batch.js'),
                  '} else {',read('Demo/Benchmark/Web.js'),'}'].join('\n'));
 }

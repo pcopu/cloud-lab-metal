@@ -56,6 +56,23 @@ engine.dispose()
 
 The seven locally generated stages are compiled at renderer initialization. The field and light stages run one kernel thread per voxel, preserving the original four-slice Z arithmetic. Sampling is mirrored on X/Z for the two deck families only. Internal row zero is the original GL bottom edge. Point positions use this same storage order. The final lens maps to the Metal destination's top edge. Validation reverses final readback into GL order; history, profiles, and volume readbacks require no flip. The validation driver handles all readback separately from ordinary frames.
 
+On Apple GPU family 8 or newer, eligible interior cumulus flights can use an
+optional ray-range prepass. It groups the **actual** quantized field into
+2×2×2 bricks, computes a 3D prefix table, then bounds each 16×16 screen
+tile with 32 distance bands. Empty space before and after the occupied
+range needs no density lookups. This keeps the original sample sequence
+and all postprocessing. A field change invalidates the table even if it
+happens while inspecting another pass. The first eligible draw rebuilds
+it. The table uses 1,495,908 bytes, plus 8 bytes per screen tile.
+
+Only the pinned composite flight shader with quality 0, no history blend
+and bounded parameters can use this path. Unrecognized source, unavailable
+pipelines or buffers, camera positions near or beyond the box and unsupported
+inputs fall back to single-step or general rendering. See the
+[algorithm and same-device measurements](Demo/Benchmark/README.md#conservative-volume-envelope-experiment).
+No reduction in render dimensions, ray sample density or texture precision
+is used to reach the measured frame rates.
+
 Run an observed draw schedule without a GPU, and actual offscreen rendering on Metal, as separate checks:
 
     swift run -c release CloudLabCheck schedule .parity/swift-smoke .parity/webgl-smoke/request.json

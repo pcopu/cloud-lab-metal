@@ -38,8 +38,9 @@ function observe(input, installed) {
       '            Live.shared.begin(drawable,acquisition:acquisition)\n            try renderer.draw(session.state,');
   const flight = installed ? 'false' :
     'renderer.resources.map { $0.programs.tracePipeline($0.arguments) !== $0.programs.trace } ?? false';
+  const bounded = installed ? 'false' : 'renderer.resources?.usedEnvelope ?? false';
   return once(code,'            invalid = false',
-      '            Live.shared.submitted(renderer.resources?.last,flight:'+flight+')\n            invalid = false');
+      '            Live.shared.submitted(renderer.resources?.last,flight:'+flight+',envelope:'+bounded+')\n            invalid = false');
 }
 
 mkdirSync(target,{recursive:true});
@@ -49,7 +50,8 @@ function save(file,data) {
   manifest.push(digest(data)+'  '+file);
 }
 for (const [name,load] of [['Before',old],['After',read]]) {
-  const original = parts.map(part=>load(part+'.swift')).join('\n');
+  const files = name==='Before' ? parts : [...parts,'CloudLabMetal/TraceEnvelope'];
+  const original = files.map(part=>load(part+'.swift')).join('\n');
   const instrumented = observe(original,name==='Before').replace(/^import CloudLab(?:Metal|Flight)[ \t]*$/gm,'');
   const id = 'let flightSource = "'+name+'"\nlet flightEngineSHA = "'+digest(original)+'"\n';
   save(name+'.swift',instrumented+'\n'+id);

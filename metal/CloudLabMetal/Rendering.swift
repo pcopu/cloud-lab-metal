@@ -100,11 +100,20 @@ extension Resources {
     }
 
     private func trace(_ command: MTLCommandBuffer, _ frame: Frame, _ args: [SIMD4<Float>],
-                       _ sampler: MTLSamplerState, _ images: [MTLTexture], _ lobes: MTLBuffer) throws {
+                       _ sampler: MTLSamplerState, _ images: [MTLTexture], _ lobes: MTLBuffer) throws -> Bool {
         let target = images[frame.writeIndex]
+        // A bounded draw can follow a field edit made during a diagnostic,
+        // still, or out-of-box view. Never use an earlier field's prefix.
+        let ranges = try? programs.envelope?.bins.encode(on:command,args:args,field:field,
+                                                        rebuild:frame.fieldDirty || !envelopeCurrent)
         let render = try encoder(command,target)
         render.label = "Trace + construction"
-        render.setRenderPipelineState(programs.tracePipeline(args))
+        if let ranges, let envelope = programs.envelope {
+            render.setRenderPipelineState(envelope.trace)
+            render.setFragmentBuffer(ranges,offset:0,index:1)
+        } else {
+            render.setRenderPipelineState(programs.tracePipeline(args))
+        }
         bind(render,args)
         render.setFragmentSamplerState(sampler,index:0)
         for (index,texture) in [cells,form,field,light,images[1-frame.writeIndex]].enumerated() {
@@ -125,6 +134,7 @@ extension Resources {
         }
         render.endEncoding()
         try mipmaps(target,command)
+        return ranges != nil
     }
 
     func submit(_ input: Scene, _ camera: View?, _ time: Double, _ options: DrawOptions,
@@ -162,7 +172,7 @@ extension Resources {
             let read = images[1-frame.writeIndex]
             try encoder(command,read,clear:true).endEncoding()
         }
-        try trace(command,frame,args,sampler,images,buffer)
+        let accelerated = try trace(command,frame,args,sampler,images,buffer)
         let lens = try encoder(command,destination)
         lens.label = "Lens"
         lens.setRenderPipelineState(finish)
@@ -175,6 +185,8 @@ extension Resources {
 
         // Publish this cache generation only after every encoder was created.
         last = command
+        usedEnvelope = accelerated
+        envelopeCurrent = accelerated || (envelopeCurrent && !frame.fieldDirty)
         schedule = next
         shape = geometry
         records = buffer

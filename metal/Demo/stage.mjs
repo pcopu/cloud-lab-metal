@@ -19,7 +19,7 @@ function save(name,input) {
 }
 const list = [
   'CloudLabMetal/Generated/Catalog','CloudLabMetal/Generated/Recipes','CloudLabMetal/Generated/ShaderABI',
-  'CloudLabMetal/Scene','CloudLabMetal/Scaffold','CloudLabMetal/Frame','CloudLabMetal/Device',
+  'CloudLabMetal/Scene','CloudLabMetal/Scaffold','CloudLabMetal/Frame','CloudLabMetal/TraceEnvelope','CloudLabMetal/Device',
   'CloudLabMetal/Rendering','CloudLabMetal/Readback','Flight/Generated/Paths','Flight/Camera',
   'Flight/Passage','Flight/RenderPassage','Demo/Sources/Playback','Demo/Sources/Studio',
   'Demo/Sources/Sky','Demo/Sources/Main'
