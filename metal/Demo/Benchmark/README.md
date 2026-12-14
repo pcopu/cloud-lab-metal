@@ -747,3 +747,47 @@ for a in web base bounds surface flow energy scene shape shape scene energy flow
   ./Timing "$a" >"$n-$a.json" || exit 1
 done
 ```
+
+## Separate moving-family trial
+
+The Sun gate score above still uses the original 124 positions. This
+second workload asks a different question: what happens after you select
+a different kind of cloud?
+
+Each family starts with Home and advancing time, followed by flight along
+its own guide. Both arms retain the production Entry renderer for kind 0.
+For kinds 1 through 7 the experimental arm precompiles a separate moving
+trace, specializing only the exact integer kind, quality zero, diagnostic
+zero and positive-zero history blend. A draw that fails any guard still
+uses the existing renderer. The volume builder, samplers, mirrored decks,
+history, lenses, animation and cameras do not change. Cold setup includes
+**all seven extra pipelines**; this is a cost screen, not a shipping change.
+
+```sh
+node metal/Demo/Benchmark/family-stage.mjs .parity/families
+(
+  set -e
+  cd .parity/families
+  mkdir cache
+  bash assemble.sh ../local-oracle "$PWD/cache" --share-noise
+  ./Timing pixels > pixels.json
+  ./Timing web > 1-web.json
+  ./Timing metal > 2-metal.json
+  ./Timing special > 3-special.json
+  ./Timing special > 4-special.json
+  ./Timing metal > 5-metal.json
+  ./Timing web > 6-web.json
+)
+node metal/Demo/Benchmark/family-report.mjs .parity/families
+```
+
+The 64 comparisons include three full-size views and five reduced state
+transitions per family. Both RGBA8 history and final images are compared,
+not just one presentation pixel. Cold family changes and three settling
+frames stay outside the 24 scored draws per family. The 224-draw portable
+contract seals the scene seeds and Float32 uniforms with shape offsets
+zeroed, while the complete local plan including Double inputs must agree
+across all seven reports. Each variant must actually dispatch on all
+196 eligible timed draws. Non-identical images or witnesses produce exit
+status 2; assertion failures mean invalid evidence. Treat any advantage
+by family, not as a replacement for the Sun gate or presentation test.
