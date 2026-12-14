@@ -9,8 +9,9 @@ const target = process.argv[2];
 const stream = process.argv.length === 4 && process.argv[3] === '--stream';
 const mirrored = process.argv.length === 4 && process.argv[3] === '--decks';
 const browser = process.argv.length === 4 && process.argv[3] === '--web';
+const bent = process.argv.length === 4 && process.argv[3] === '--bend';
 const routes = process.argv.length === 4 && process.argv[3] === '--routes';
-assert((process.argv.length === 3 || mirrored || browser || routes || stream) && /^\.parity\/[a-zA-Z0-9_-]{1,64}$/.test(target),
+assert((process.argv.length === 3 || mirrored || browser || routes || bent || stream) && /^\.parity\/[a-zA-Z0-9_-]{1,64}$/.test(target),
   'Specify a new private output, e.g. .parity/front-local');
 const root = realpathSync(checkout);
 assert.equal(realpathSync('.'),root,'Run from the checkout root');
@@ -63,6 +64,7 @@ else if (browser) await import('./family-stage.mjs');
 else await import('./front-stage.mjs');
 assert.equal(digest(readFileSync(join(dir,'SHA256SUMS'))),
   stream ? 'b484554e00ccf18f66900973786362b9f66c6965cd9a883dda40873977868d0f' :
+  bent ? 'd8219edb0774e1049aef10d518b274e94ebab079db27e4b834cf7d51de05793a' :
   routes ? '4224edf3cbfc955264ec4dbb7fbf3a57ebc4fb78a4445fc6c24e89a597080364' :
   browser ? '06f240d25ddbec6c6aca0336a43d4d071927d56d89d3e0330f5dbb182cbaa83c' :
   mirrored ? '8f46322f1c5efc1bfc18fffe4d4f386c9d3c2289a40ef6b8c3c10cf508276b2e'

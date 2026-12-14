@@ -7,15 +7,20 @@ import { digest } from '../../tools/pin.mjs';
 
 const dir = process.argv[2] ?? '.parity/front-verify';
 const flags = process.argv.slice(3);
-assert(flags.every(flag => ['--decks','--timing','--web','--routes'].includes(flag)));
+const bent = flags.includes('--bend');
+const binaries = flags.filter(flag=>/^--binary=[a-f0-9]{64}$/.test(flag));
+assert(flags.every(flag => ['--decks','--timing','--web','--routes','--bend'].includes(flag) ||
+                           binaries.includes(flag)));
+assert.equal(binaries.length,Number(bent),'--bend requires --binary=<independent SHA256>');
 assert.equal(new Set(flags).size,flags.length);
 const mirrored = flags.includes('--decks');
 const browser = flags.includes('--web');
 assert(!browser || flags.length===1,'--web compares only the audited production arm, not experiments');
-const routes = flags.includes('--routes');
+assert(!bent || !flags.includes('--routes'),'Use --bend for all three arms');
+const routes = bent || flags.includes('--routes');
 assert(!routes || !mirrored,'Separate timelines must be run independently');
 const prior = mirrored || routes ? 'front' : 'base';
-const candidate = mirrored ? 'decks' : routes ? 'routes' : 'front';
+const candidate = bent ? 'bend' : mirrored ? 'decks' : routes ? 'routes' : 'front';
 const schedules = routes ? {
   front:'618652bf260840be7cfda4dac2c1d6c8b51fb3a7d532ae0cec618592c64aba2c',
   routes:'26b6e6ef415eee45445a01ce1131b4840702bda7e49f2f79a9750126ad7249b1'
@@ -31,6 +36,10 @@ const program = {
 };
 // A routes arm changes only admission; both bind the same shader.
 program.routes=program.front;
+if(bent){
+  schedules.bend=schedules.routes;
+  program.bend='d9efb8721392c9e811a890e6a1a6dada6f7445e4d6842670cc3686e4430c8c4a';
+}
 let device,webRenderer,routePlan;
 function read(name,mode,count) {
   const o = JSON.parse(readFileSync(join(dir,name+'.json')));
@@ -61,12 +70,23 @@ function read(name,mode,count) {
     assert.equal(o.contract,'3d0dd634f1b8d21900688621f4dfa921e90230d0a4f99c319704ca02dd5d4f1f');
   }
   assert.equal(o.records.length,count);
+  if(bent){
+    assert.equal(o.manifest,'d8219edb0774e1049aef10d518b274e94ebab079db27e4b834cf7d51de05793a');
+    assert.equal(o.executable,binaries[0].slice('--binary='.length));
+    assert(o.records.every(r=>typeof r.bend==='boolean'));
+    const used=o.records.flatMap((r,i)=>r.bend?[i]:[]);
+    if(mode==='bend'){
+      assert.equal(digest(JSON.stringify(used)),count===224
+        ? 'c7cc831b69d1cd4496efe214cb326985f73f9815e544173ba3208fdf927c0080'
+        : '50a40aec26befbe54766f5d7930b553da1f1a4f583abd6659c11f2478fdb8384');
+    } else assert.equal(used.length,0);
+  }
   return o;
 }
 const changes = [];
 const controls = {};
 const hash = x=>assert.match(x,/^[0-9a-f]{64}$/);
-const arms=mirrored ? ['base','front','decks'] : [prior,candidate];
+const arms=bent ? ['front','routes','bend'] : mirrored ? ['base','front','decks'] : [prior,candidate];
 for(const mode of arms){
   const {records} = read('audit-'+mode,mode,routes?376:352);
   const schedule = records.map(({cache,current,extra,id,pixels,primary,write})=>
@@ -98,6 +118,12 @@ const outcome = {
   timeline:rows.slice(0,224).filter(r=>r.extra).length
 };
 if(routes){
+  if(bent){
+    assert(rows.every((r,i)=>r.bend===fresh(i)));
+    outcome.signed=rows.filter(r=>r.bend).length;
+    outcome.timelineSigned=rows.slice(0,224).filter(r=>r.bend).length;
+    assert.deepEqual([outcome.signed,outcome.timelineSigned],[133,115]);
+  }
   outcome.plan=routePlan;
   outcome.warmAdded=rows.slice(0,224).filter((_,i)=>i%16>=4&&fresh(i)).length;
   assert.deepEqual([outcome.primary,outcome.extended,outcome.fallback,outcome.warmAdded],
@@ -120,7 +146,8 @@ if(changes.length){
   // evidence for the complete image checks above.
   const witness={};
   const control=browser?'web':prior;
-  outcome.runs=[control,candidate,candidate,control].map((mode,i)=>{
+  const order=bent ? [...arms,...arms.slice().reverse()] : [control,candidate,candidate,control];
+  outcome.runs=order.map((mode,i)=>{
     const {ready,records} = read((i+1)+'-'+mode,mode,224);
     assert(Number.isFinite(ready)&&ready>0);
     for(const r of records){

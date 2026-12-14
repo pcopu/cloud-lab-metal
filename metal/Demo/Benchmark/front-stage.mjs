@@ -8,7 +8,8 @@ import { reuse, sharedAssembly } from './share-stage.mjs';
 
 const target = process.argv[2] ?? '.parity/front-verify';
 const mirrored = process.argv[3] === '--decks';
-const routes = process.argv[3] === '--routes';
+const bent = process.argv[3] === '--bend';
+const routes = bent || process.argv[3] === '--routes';
 assert(process.argv.length <= 3 || ((mirrored || routes) && process.argv.length === 4));
 const here = 'Demo/Benchmark/';
 const read = file => readFileSync(join(checkout,'metal',file),'utf8');
@@ -59,13 +60,22 @@ if (routes) {
   attachRoutes(once);
   swift += '\n'+read('Demo/Sources/Playback.swift').replace(/^import CloudLab(Metal|Flight)[ \t]*$/gm,'');
 }
+if (bent) {
+  const { attachBend } = await import('./bend-study.mjs');
+  attachBend(once);
+  swift += '\n'+read(here+'BendRanges.swift');
+  swift += '\n#if canImport(Metal)\nprivate enum RouteReadback {\n'+
+    section(read(here+'StreamSweep.swift'),'    static let lines =','    static func run(')+'}\n#endif\n';
+}
 if (mirrored) {
   const { attachDecks } = await import('./deck-study.mjs');
   attachDecks(once);
   swift += '\n'+read(here+'DeckRanges.swift');
 }
 assert(!swift.includes('WebKit') && !swift.includes('import AppKit'));
-assert.equal(digest(swift),routes
+assert.equal(digest(swift),bent
+  ? '6ff30fa828192e67f1065d7f7cd223bc70736302d126e737d0397bccfa013fd4'
+  : routes
   ? '07ec58da54b645a403811f0d87fd163f7b3a29c20faa11e9a386688ebc73244f'
   : mirrored
   ? '89f8f5bb9d4f6152f1e9aabfba53480700158f11162c4f27574b31a195c62769'

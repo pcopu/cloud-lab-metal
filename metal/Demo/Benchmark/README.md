@@ -1117,6 +1117,69 @@ Keep the original mixed-family and fixed Sun-gate numbers separate.
 node metal/Demo/Benchmark/front-report.mjs .parity/route-verify --routes --timing
 ```
 
+## Signed motion bounds on the route study (optional, not production)
+
+Use this instead of the two-arm `--routes` study to separate the effect
+of *admitting* additional motion from *tightening* the empty-space search.
+All three processes render exactly the route study above:
+
+* `front`: shipping dispatch.
+* `routes`: wider wind/time admission, current coarse tile test.
+* `bend`: same admission as `routes`; switch to an additional compute
+  kernel only for the 133 newly admitted draws. No fragment changes.
+
+The extra kernel bounds the height interval, shear and spin of each tile
+band. It keeps signed sine coefficients only for small arguments, uses
+the full amplitude otherwise, includes the second-order rotation remainder
+and both extremes of the wall blend, then intersects with the old bound.
+An empty intersection leaves the original bound in place. Existing
+footprint padding, the prefix table and the 32-lane reduction still apply.
+This is a candidate, not proof for arbitrary drivers or weather settings.
+
+After the ordinary local preparation, run on a Mac with Metal:
+
+```sh
+node metal/Demo/Benchmark/front-local.mjs .parity/bend --bend
+(
+  set -eC
+  cd .parity/bend
+  bash build-local.sh
+  shasum -a 256 Timing > binary.sha256
+  for arm in front routes bend; do
+    ./Timing audit "$arm" > "audit-$arm.json"
+  done
+)
+binary=$(awk '{print $1}' .parity/bend/binary.sha256)
+node metal/Demo/Benchmark/front-report.mjs .parity/bend --bend --binary="$binary"
+```
+
+Require the **same executable** for all three arms, matching plan and
+packed inputs, exact dispatch receipts and no changed final or history
+hashes. The audit preserves the temporal sequence and hashes every pixel
+in 64-row blocks. It does not retain three renderers in memory. Only
+after all 376 draws per arm pass, use the same executable for timing:
+
+```sh
+(
+  set -eC
+  cd .parity/bend
+  shasum -a 256 -c binary.sha256
+  i=0
+  for arm in front routes bend bend routes front; do
+    i=$((i+1))
+    ./Timing timing "$arm" > "$i-$arm.json"
+  done
+)
+binary=$(awk '{print $1}' .parity/bend/binary.sha256)
+node metal/Demo/Benchmark/front-report.mjs .parity/bend --bend --binary="$binary" --timing
+```
+
+The verifier checks the observed tile pipeline dispatch on all 115 newly
+eligible timeline poses, of which 99 are warm. Compare `routes` and
+`bend` for the incremental benefit, and both against `front`. Keep
+setup, cold draws, all 168 warm draws, the 99 active warm draws and
+both execution orders separate. This is not the fixed Sun benchmark.
+
 ## One renderer at a time: exact regression on smaller Macs
 
 Use this instead of the two-renderer `regress` mode when memory is tight.
