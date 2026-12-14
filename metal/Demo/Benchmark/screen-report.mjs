@@ -83,9 +83,15 @@ const signal = {
   singletrim:'0a1a0337f9a195256fa4d9dc2d0486d2d75c8da2967b6e053ea700fd327151c3'
 };
 import { boost } from './boost-stamps.mjs';
+const tiers = {
+  base:'9da3507e1505ad297100cdf4f280deaa20a15c296c8b2f9db7f6e70825e2c89c',
+  light:'6ed8ab198193a4e97720c5b4ca3cd60ebcbd71d72d586eb09856c13d87cb9658',
+  density:'df1204a3ecfe900654d6a166808ca07036f14a7a7140a93ae0a89596cf0f0513',
+  both:'1da47c35bedc1e1e577494c4bf5ff562bb0c8ab64e4cf3ec9cc10960d87b9626'
+};
 const root=process.argv[2];
-assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase','--signal','--boost'].includes(process.argv[3]));
-const stamps=({'--boost':boost,'--signal':signal,'--phase':phase,'--atlas':atlas,'--flow':flow,'--bounds':bounds,'--grid':grids,'--fusion':combined,'--tiles':second})[process.argv[3]]??first;
+assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase','--signal','--boost','--tiers'].includes(process.argv[3]));
+const stamps=({'--tiers':tiers,'--boost':boost,'--signal':signal,'--phase':phase,'--atlas':atlas,'--flow':flow,'--bounds':bounds,'--grid':grids,'--fusion':combined,'--tiles':second})[process.argv[3]]??first;
 const plan='d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b';
 function read(name,expected) {
   const data=JSON.parse(readFileSync(join(root,name+'.json')));
@@ -99,6 +105,15 @@ function read(name,expected) {
     assert.equal(data.endpoints,active ? (single ?
       '927b26a80eedcfaf3e89af0cfc294ff18d7a0b3140a2c46dc18071a2cbd3db7d' :
       '1065c22709b7b617e035baeb943976086e8e05e89f187a2f92e574adfb77f403') : '');
+  }
+  if (stamps === tiers) {
+    const selected = expected.at(-1);
+    const field = selected === tiers.density || selected === tiers.both;
+    const light = selected === tiers.light || selected === tiers.both;
+    const draws = expected.length === 2 ? 11 : 124;
+    // First pose, new seed, light-only edit and a reset to the initial state.
+    assert.deepEqual(data.copies,[field ? 3 : 0,light ? 4 : 0]);
+    assert.deepEqual(data.binds,[field ? draws : 0,light ? draws : 0]);
   }
   if (stamps === atlas) {
     const active = [atlas.cached,atlas.direct,atlas.uniform,atlas.compact].includes(expected.at(-1));

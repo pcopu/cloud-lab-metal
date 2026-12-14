@@ -596,3 +596,31 @@ resolution, dispatch, cache or draw-order fingerprint fails. Both final
 and history surfaces are read in full, including all fallback draws.
 The strict comparison still exits with code 2 on *any* difference.
 Do not average the results or promote a candidate solely from FPS.
+
+## Red-channel working-set trial
+
+Use `--tiers` when staging and reading a screen. The comparison shader is
+the exact Entry control from `715c313`. The `light`, `density`, and `both`
+arms copy level-zero red to a same-size R8 volume on each corresponding
+source update. All original volumes and mips are still built. Only the
+texture identity of two red-only reads per volume changes: same sample
+positions, interpolation, LOD, order and float math. The study pays for
+the copy on the exact frame which changes the source, including the
+light-only edit. It has no preloaded frame or trajectory cache.
+
+After assembling the shared-fixture executable, in an empty result folder:
+
+```sh
+for mode in light density both; do ./Timing pixels "$mode" > "pixels-$mode.json" || exit 1; done
+i=0
+for mode in web base light density both both density light base web; do
+  i=$((i+1))
+  ./Timing "$mode" > "$i-$mode.json" || exit 1
+done
+```
+
+Run `node metal/Demo/Benchmark/screen-report.mjs RESULTS_DIR --tiers`
+from the repository. The report requires exactly three density and four
+lighting refreshes when enabled and a binding per candidate draw. The
+inactive and WebKit controls must report zero of each. Only compare
+timing after checking the pixel results. This study is not in the demo.

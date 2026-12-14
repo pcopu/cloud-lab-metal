@@ -562,3 +562,26 @@ Both non-exact arms affected 146 frames, including history carried into
 a later draw. Entry is the fastest exact combination in the preceding
 screen. Tight and Fused remain research controls only.
 Executable SHA-256: `b174ca67b37cc08a1f21f48b568df509dd5fa5559d287106a72f67b87ee18d67`.
+
+## Entry production replay at 715c313
+
+This run used the integrated library with its time-local refinement
+required. It did not exercise the isolated study adapter above. All
+10,994,027 comparison pixels matched the single-step Metal control. The
+193-draw sweep matched every final and history byte for 125,515,131
+pixels in each buffer, with 145 accelerated draws and 48 fallbacks.
+All one-pixel timing witnesses matched in both orders and modes.
+
+| Serial wall | Forward FPS | Reverse FPS | Forward p95 / p99 ms | Reverse p95 / p99 ms |
+|---|---:|---:|---:|---:|
+| WebKit | 53.76 | 53.95 | 22 / 23 | 22 / 22 |
+| Single-step Metal | 60.44 | 60.32 | 19.49 / 20.36 | 19.66 / 20.23 |
+| Entry | 91.28 | 91.69 | 13.78 / 13.82 | 13.75 / 13.87 |
+
+Same-plan serial speedups were 1.698× and 1.700×, still below 2×.
+Entry's first draw, new seed, light edit and reset cost 36.91 / 25.26 /
+15.14 / 24.17 ms forward and 38.58 / 25.40 / 16.40 / 24.80 ms reverse.
+Its interior segment was the slowest: 75.45 / 75.51 FPS. With a separate
+drain per 36-frame group instead of per frame, Entry reached 95.00 /
+95.16 FPS versus WebKit 55.47 / 54.44. Neither measures window refresh.
+Executable SHA-256: `4092944185d5ca0854d4a633677d9b0b1bdba699bacf055c4d40f1f3734fbb58`.
