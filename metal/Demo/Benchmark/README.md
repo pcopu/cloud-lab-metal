@@ -1223,3 +1223,46 @@ compression and optional range data. These are layout sizes, **not**
 a measured process-memory reduction. `sampledMetalBytes` is the largest
 device allocation reading sampled around draws, not peak RSS. Extra
 readback fences make this an integrity check only, never an FPS test.
+
+## Paused views and ordered stills (experimental)
+
+This separate, **untimed** study tests the existing range shader with
+standard and fine quality and with nonzero history blending. It changes
+only which draws may use that shader in the test harness. It does not
+enable those paths in the viewer or change the fixed Sun benchmark.
+
+The queue includes the paused home view for every cloud, a camera move,
+eight ordered still samples, normal medium quality, moving history, an
+inspection pass, the return to composite, and an out-of-range flow
+control. Two families also get full-resolution multi-sample runs. Keep
+the complete sequence intact so every tap sees its actual predecessor.
+
+```sh
+set -eu
+node metal/Demo/Benchmark/front-local.mjs .parity/fine --fine
+(
+  set -C
+  cd .parity/fine
+  bash build-local.sh
+  ./Timing control > control.json
+  ./Timing current > current.json
+)
+binary=$(shasum -a 256 .parity/fine/Timing | awk '{print $1}')
+node metal/Demo/Benchmark/stream-report.mjs .parity/fine "$binary" --fine
+```
+
+Here `current` is the study arm, not the shipping dispatch. Expect 170
+draws, 112 newly eligible, six existing moving draws and 52 deliberate
+fallbacks. There must be **zero** changes in both the final image and
+the stored history across 19,450,768 pixels per plane. The two
+mirrored families never use the candidate. For the other six, the
+same skirt rejects a field sample before quality-dependent detail:
+the worst permitted threshold is 0.32305, above 82/255. The prepass
+uses the original subpixel offset. Each sample keeps its original
+step size, jitter, accumulation order, history slot and blend cap.
+
+A cloud WebGL 2 replay of this schedule matched all 170 final images,
+histories, probes, lobe records, and draw-state records. A forced empty
+grid changed both image planes. These checks validate the bounds model,
+not Apple compiler behavior. Require the separate native hash comparison
+above before considering any change in production.
