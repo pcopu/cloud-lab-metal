@@ -8,7 +8,7 @@ import { checkout, digest } from '../../tools/pin.mjs';
 
 const target = process.argv[2] ?? '.parity/timing';
 const flags = process.argv.slice(3);
-if (flags.length>1 || flags.some(arg=>!['--display','--stages','--flight','--envelope','--near','--engine'].includes(arg))) throw Error('Choose at most one timing mode');
+if (flags.length>1 || flags.some(arg=>!['--display','--stages','--flight','--envelope','--near','--engine','--screen'].includes(arg))) throw Error('Choose at most one timing mode');
 mkdirSync(target,{recursive:true});
 const output = [];
 function save(name,data) {
@@ -25,7 +25,7 @@ function once(text,pattern,patch) {
 }
 // Historical cost/dispatch experiments use the single-step Metal control,
 // not a newer production shader silently substituted into the baseline.
-const control = name => flags.includes('--engine') ? read(name+'.swift') : execFileSync('git',['show',
+const control = name => flags.some(f=>['--engine','--screen'].includes(f)) ? read(name+'.swift') : execFileSync('git',['show',
   '37529cfd340655104faf08c6649bd59d02410030:metal/'+name+'.swift'],{cwd:checkout,encoding:'utf8'});
 const engine = parts.map(name=>control(name).replace(/^import CloudLabMetal[ \t]*$/gm,'')).join('\n');
 // Reuse the shipped shape builder only for the installed-app comparison.
@@ -60,6 +60,9 @@ const trial = {'--flight':'pair','--envelope':'envelope','--near':'near','--engi
 if (trial) {
   const { flightTrial } = await import('./flight-stage.mjs');
   flightTrial(read,paired,save,trial);
+} else if (flags.includes('--screen')) {
+  const { screen } = await import('./screen-stage.mjs');
+  screen(read,paired,save);
 } else if (flags.includes('--display')) {
   const { visible } = await import('./display.mjs');
   visible(read,instrumented,save,baseline);

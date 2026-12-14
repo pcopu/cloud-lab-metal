@@ -1,0 +1,89 @@
+// Serial triage only. A study result needs its own production-path, batch
+// and live verification before it can supersede the guarded engine.
+import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const stamps = {
+  base:'0087b265de2e212920f333d288237f9fb70956d6a7796d344d4926264291980e',
+  rim:'26da6c72da5cac3675a6737d106d4102bf3b87a33e8f820208a901b651c64c83',
+  beam:'adab274517f9745421419f9dda7673391224ff3ff96e83340170d52dbec85de0',
+  sky:'49d348d3d7087f4e6356fd2f20243e7f541aee497e06291851b38fda908d5e79',
+  joint:'dc1b2430d564b922a0d969dc8b689741c33f8cf003787dfac321090fca68c2f6'
+};
+const root=process.argv[2];
+const plan='d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b';
+function read(name,expected) {
+  const data=JSON.parse(readFileSync(join(root,name+'.json')));
+  assert.equal(data.plan,plan);
+  assert.deepEqual(data.pipelines,expected);
+  return data;
+}
+const byte=x=>Number.isInteger(x)&&x>=0&&x<256;
+const sum=xs=>xs.reduce((a,b)=>a+b,0);
+function checkPixels(arm) {
+  const r=read('pixels-'+arm,[stamps.base,stamps[arm]]);
+  assert.equal(r.selected,22);
+  assert.equal(r.pixels,1283*779);
+  assert.equal(r.forms.length,80);
+  assert.deepEqual(r.frames.map(x=>x.frame),[0,1,2,3,16,34,52,70,88,106,123]);
+  const frames=[],max=[0,0,0,0],abs=[0,0,0,0];
+  let changed=0;
+  for(const f of r.frames) {
+    assert(Number.isInteger(f.changed)&&f.changed>=0&&f.changed<=r.pixels);
+    assert(f.max.length===4&&f.sum.length===4&&f.max.every(byte));
+    assert(sum(f.sum)>=f.changed);
+    f.max.forEach((v,i)=>{
+      const t=f.sum[i];
+      assert(Number.isInteger(t)&&t>=v&&t<=v*f.changed);
+      max[i]=Math.max(max[i],v);
+      abs[i]+=t;
+    });
+    changed+=f.changed;
+    if(f.changed)frames.push(f.frame);
+  }
+  return {changed,compared:r.pixels*r.frames.length,frames,max,abs};
+}
+
+const order=['web',...Object.keys(stamps)];
+const images=Object.fromEntries(order.slice(2).map(k=>[k,checkPixels(k)]));
+const rgb={},devices={};
+const runs=[...order,...order.slice().reverse()].map((arm,i)=>{
+  const web=arm==='web';
+  const r=read((i+1)+'-'+arm,web?[]:[stamps[arm]]);
+  assert.equal(r.variant,arm);
+  assert.equal(r.selected,web?0:124);
+  assert.equal(r.backend,web?'WebGL2/WebKit':'Metal');
+  assert.equal(typeof r.device,'string');
+  assert(r.device.length);
+  devices[r.backend]??=r.device;
+  assert.equal(devices[r.backend],r.device);
+  assert.deepEqual([r.width,r.height,r.warmup,r.measured,r.records.length],[1283,779,12,108,124]);
+  assert(!r.batches);
+  for(const v of r.records) {
+    assert(v.rgb.length===3&&v.rgb.every(byte));
+    assert(Number.isFinite(v.wall)&&v.wall>0&&Number.isFinite(v.submit)&&v.submit>=0&&v.submit<=v.wall);
+    if(!web) assert(Number.isFinite(v.gpu)&&v.gpu>0);
+  }
+  const colors=r.records.map(v=>v.rgb);
+  rgb[arm]??=colors;
+  assert.deepEqual(colors,rgb[arm],'same-arm witness change '+arm);
+  const hot=r.records.slice(16);
+  const times=hot.map(v=>v.wall);
+  const segments=[0,36,72].map(j=>36000/sum(times.slice(j,j+36)));
+  const fps=108000/sum(times);
+  times.sort((a,b)=>a-b);
+  const q=f=>times[Math.ceil(times.length*f)-1];
+  return {arm,fps,p50:q(.5),p95:q(.95),p99:q(.99),segments,
+          gpu:web?null:sum(hot.map(v=>v.gpu))/hot.length,cold:r.records.slice(0,4).map(v=>v.wall)};
+});
+const witnesses={};
+for(const arm of order.filter(x=>x!=='base')) {
+  const differences=rgb[arm].map((v,j)=>Math.max(...v.map((c,k)=>Math.abs(c-rgb.base[j][k]))));
+  witnesses[arm]={changed:differences.filter(x=>x!==0).length,max:Math.max(...differences)};
+}
+for(const list of [runs.slice(0,order.length),runs.slice(order.length).reverse()]) {
+  for(const run of list) { run.vsWeb=run.fps/list[0].fps; run.vsBase=run.fps/list[1].fps; }
+}
+console.log(JSON.stringify({devices,plan,images,witnesses,runs},null,2));
+if(Object.values(images).some(r=>r.changed))process.exitCode=2;

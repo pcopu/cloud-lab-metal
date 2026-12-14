@@ -189,3 +189,50 @@ library uses the original per-pixel recurrence. Neither variant reached
 twice the browser throughput; these offscreen results do not measure
 display refresh or dropped presentations.
 Test executable SHA-256: `d65c3e47bef10ab8830f6f05fd5f3a8800391262d76ebe0634b37cdc43677e93`.
+
+## Production bounds and mixed-state sweep at 4436a01
+
+The [engine sweep](README.md#current-engine-and-fallback-verification)
+confirmed the independently derived state fingerprint on M2: 145 bounded
+draws and 48 fallback draws. Compared with a second instance lacking the
+optional pipeline, **0 of 125,515,131** final pixels and **0 of
+125,515,131** history pixels changed. This covers every gate frame and
+69 mixed states, not just one read per image. Eleven separate BGRA
+comparisons were also exact. Timing used independent processes and
+retained all 124 witnesses in each method.
+
+| Method | Order | WebKit FPS | Single-step FPS | Current FPS | Current / WebKit |
+|---|---|---:|---:|---:|---:|
+| Serial | Forward | 53.92 | 60.67 | 73.45 | 1.362× |
+| Serial | Reverse | 53.87 | 60.33 | 73.50 | 1.364× |
+| Batch | Forward | 55.44 | 61.74 | 73.92 | 1.333× |
+| Batch | Reverse | 54.93 | 61.50 | 75.21 | 1.369× |
+
+Current serial p95/p99 was 17.20/17.24 ms and 17.24/17.30 ms, versus
+22/23 ms in each WebKit run. This supports a throughput gain, not 2×.
+Timing executable SHA-256: `85045f51c75fe1ed19d97c8714cb0023cc725397325b949b9c5347722158a829`.
+
+### What the display actually showed
+
+A separate 60 Hz [elapsed-time flight](README.md#real-time-flight-and-transitions)
+compared instrumented builds of the original demo and this engine. Count
+consecutive drawable presentation timestamps **both inside** [1s,6s).
+WebKit only gives us callback times, not physical presentation timestamps.
+
+| Order | Original Metal FPS | Current Metal FPS | Estimated missed refreshes, old → new | WebKit callbacks/s |
+|---|---:|---:|---:|---:|
+| Forward | 42.69 | 54.78 | 86 → 26 | 46.10 |
+| Reverse | 39.39 | 49.93 | 102 → 50 | 39.06 |
+
+All 855 current submissions chose the bounded pipeline. Neither Metal
+version had a dropped steady presentation, yet both still had 33.33 ms
+p95/p99 intervals. Current worst steady gap: 33.33 ms in both orders.
+The engine did **not** improve every latency. Each original run dropped
+one cold presentation, each current run dropped two. From the scheduled
+seed change to first visible result, original 88/74 ms became 116/85 ms;
+lighting 72/74 ms became 99/85 ms. Those transitions are outside the
+steady windows. Neither the 60 Hz cap nor browser callback counts are
+valid denominators for offscreen acceleration claims.
+
+Original timing executable SHA-256: `87a5316281ce776d652b48e247b615979d181b7482c5c5dc36b5a36d219c2397`.
+Current timing executable SHA-256: `6edf6a09899303f220e0ab71ec1afe7cbba9edac65c31484a1383cdcbb546ec2`.

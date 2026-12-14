@@ -263,3 +263,43 @@ fingerprint (145 accelerated draws and 48 fallbacks). Status 2 reports
 pixel differences; a missing pipeline or unexpected dispatch is a failed
 run, not a speed score. The live flight harness measures the actual current
 demo separately and records how often it chose the envelope pipeline.
+
+## Isolated ray-march study
+
+This is an experimental screen, **not** the shipped rendering path. Use
+a fresh directory with the same local oracle as above. The control is
+the actual 16×16 bounds pipeline. Every Metal draw must select it or
+the exact requested variant. The four variants keep the camera,
+sampling positions and render dimensions unchanged:
+
+* `rim` skips a dependent noise read only when the entire possible
+  interval is on one saturated side of the next density mask.
+* `beam` tests a shaft point against the physical cloud box. For a point
+  strictly inside, the entry distance is zero and the exit positive.
+  Exterior points and the precision margin keep the full intersection.
+* `sky` defers the sky calculation until after the march to shorten the
+  time the shader needs to keep the sky colors in registers.
+* `joint` applies all three.
+
+```sh
+node metal/Demo/Benchmark/stage.mjs .parity/study --screen
+(
+  set -eC
+  cd .parity/study
+  mkdir cache
+  bash assemble.sh ../local-oracle "$PWD/cache"
+  for arm in rim beam sky joint; do
+    ./Timing pixels "$arm" > "pixels-$arm.json"
+  done
+  n=0
+  for arm in web base rim beam sky joint joint sky beam rim base web; do
+    n=$((n+1))
+    ./Timing "$arm" > "$n-$arm.json"
+  done
+)
+node metal/Demo/Benchmark/screen-report.mjs .parity/study
+```
+
+Status 2 records a nonzero pixel difference. Keep per-arm image and
+timing results separate and revalidate any promising result on the
+full mixed-state sweep, batch and actual display before adoption.
