@@ -1,8 +1,12 @@
 # Apple M2 render-cost comparison
 
-**Latest production snapshot:** [015526e](#saturated-boundary-at-015526e)
-measured 85.52 and 85.63 FPS offscreen; the separate display flight
-reached 60.00 and 57.59 presented FPS on a 60 Hz panel.
+**Current production: [Entry at 715c313](#entry-production-replay-at-715c313).**
+At 1,283 × 779, the two run orders measured 91.28 / 91.69 FPS for
+Metal against 53.76 / 53.95 for WebKit WebGL 2 (1.698× / 1.700×).
+This is offscreen render throughput. [On the physical 60 Hz panel](#real-time-presentation-with-entry-at-711a694),
+both five-second steady flights presented every refresh. Startup and
+edits still cost multiple refreshes. Neither the 2× nor the 10×
+throughput target has been reached.
 
 ## First specialization
 
