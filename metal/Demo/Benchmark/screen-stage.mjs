@@ -2,7 +2,7 @@
 // No active study code or unused pipelines are compiled into the demo.
 import { tiles } from './tile-stage.mjs';
 
-export function screen(read, engine, save, useTiles) {
+export function screen(read, engine, save, mode) {
   let code=engine+'\n'+read('CloudLabMetal/TraceEnvelope.swift')+'\n'+
     read('Demo/Benchmark/Probe.swift')+'\n'+read('Demo/Benchmark/MarchStudy.swift');
   function once(from,to) {
@@ -28,13 +28,18 @@ export function screen(read, engine, save, useTiles) {
   once('guard CommandLine.arguments.count == 2 else',
        'guard CommandLine.arguments.count >= 2, CommandLine.arguments.count == (Probe.variant == "pixels" ? 3 : 2) else');
   once('Choose web, metal, special or pixels.','Choose web, a study mode or pixels <mode>.');
-  if(useTiles) {
+  const fusion = mode === '--fusion';
+  if(mode === '--tiles' || fusion) {
     // Select an independent digest map while retaining the same acquisition
     // and image comparison code in both screens.
-    code = code.replaceAll('MarchStudy.stamps','TileStudy.stamps')
-      .replaceAll('MarchStudy.adjusted','TileStudy.adjusted');
-    tiles(once);
+    code = code.replaceAll('MarchStudy.stamps',fusion?'FusionStudy.stamps':'TileStudy.stamps')
+      .replaceAll('MarchStudy.adjusted',fusion?'FusionStudy.adjusted':'TileStudy.adjusted');
+    tiles(once,fusion);
     for (const file of ['AnalyticEnvelope','TileTrace','TileTracePass','TileStudy'])
+      code+='\n'+read('Demo/Benchmark/'+file+'.swift');
+  }
+  if(fusion) {
+    for (const file of ['StepLadder','StepLadderBuffer','FusionStudy'])
       code+='\n'+read('Demo/Benchmark/'+file+'.swift');
   }
   save('Timing.swift',code);

@@ -1,5 +1,11 @@
 # Apple M2 render-cost comparison
 
+**Latest production snapshot:** [015526e](#saturated-boundary-at-015526e)
+measured 85.52 and 85.63 FPS offscreen; the separate display flight
+reached 60.00 and 57.59 presented FPS on a 60 Hz panel.
+
+## First specialization
+
 **The specialized trace processed 60.77 frames/s offscreen, versus 53.61 for WebGL 2 and 52.61 for generic Metal.** That is 13.4% more throughput than WebGL on this workload. It is **not** a measurement of frames presented to the screen. Even the faster Metal path spent more than 16.67 ms on 144 of its 216 measured frames. A locked or sleeping screen produces no valid visible score.
 
 ## Same workload, both orders
@@ -281,3 +287,51 @@ The split reduced p95/p99 to 15.42/16.11 ms and 15.39/15.99 ms.
 Two green values in frame 52 differed by one byte level. The sky-only
 arm changed RGB by at most one level. Neither changed alpha.
 Executable SHA-256: `644261f4c1496828c59bb66cae61c9d86e6e492bc579d6631b53823f08637179`.
+
+## Saturated boundary at 015526e
+
+The guarded production pipeline was compared to the same engine with
+the optional pipeline disabled. The independent WebKit reference still
+uses the original WebGL 2 renderer. All three arms shared 124 frames
+including the startup, transitions and warm-up; count only the 108
+measured frames in each order. All timed witness bytes matched. Against
+the single-step Metal control, **0 of 10,994,027** full-frame comparison
+pixels changed. The 193-draw regression independently checked 125,515,131
+pixels in **each** of final and history. Both matched exactly, including
+145 optimized and 48 fallback draws, with the same cache transitions.
+This is a Metal-to-Metal regression result, not a byte-identity claim
+between WebGL and Metal.
+
+| Synchronous drain | WebKit FPS | Single-step FPS | Current FPS | Current p95/p99 ms | vs WebKit |
+|---|---:|---:|---:|---:|---:|
+| Forward | 53.95 | 60.24 | 85.52 | 14.20 / 14.29 | 1.585× |
+| Reverse | 53.89 | 60.67 | 85.63 | 14.22 / 14.82 | 1.589× |
+
+Separate batch throughput: 88.21/88.81 FPS versus WebKit 54.63/54.49,
+or 1.615×/1.630×. Neither comparison reaches 2×. Timing executable
+SHA-256: `5083f176df72541cbaefe2d9dc0e53ad6dad01fbac2f97ef66810f95f87372a0`.
+
+### Presentation during the real-time flight
+
+These are consecutive native presents with both timestamps in [1,6)
+seconds. WebKit numbers are animation callbacks only. Each actual run
+lasted eight seconds. The reversal exposes real variability; do not
+compare the best Metal arm with the slowest WebKit callback sequence.
+
+| Order | Original Metal FPS | Current Metal FPS | Estimated missed refreshes, old → new | Current p95/p99 ms | WebKit callbacks/s |
+|---|---:|---:|---:|---:|---:|
+| Forward | 45.91 | 60.00 | 70 → 0 | 16.67 / 16.67 | 46.39 |
+| Reverse | 36.24 | 57.59 | 118 → 12 | 16.67 / 33.33 | 32.86 |
+
+All 941 submissions in the new renderer used the optimized path. Both
+old and new had zero steady unpresented drawables. The original lost
+one/two initial presents, the new build lost two/two. Original p95/p99
+was 33.33/33.33 ms in both orders. All four new crossing gaps were
+16.67 ms. No arrival at the end of a ≥25 ms steady presentation gap
+spent more than 5 ms acquiring its drawable. First visible seed and
+light updates remained variable: original 92/97 ms for both transitions,
+current 70/97 ms for both. This does not establish stutter-free playback
+for all scenes, displays or loads.
+
+Original executable SHA-256: `87a5316281ce776d652b48e247b615979d181b7482c5c5dc36b5a36d219c2397`.
+Current executable SHA-256: `3a2264f57382fb3b02e0e9f7830620e4e6f76089a309a18b4fa8e3d8285c4b79`.

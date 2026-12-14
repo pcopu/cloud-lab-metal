@@ -335,3 +335,28 @@ The `sky` control moves only the sky calculation, so a compiler scheduling
 change can be distinguished from a tile-memory benefit. All Metal arms
 must load their own pinned pipeline; unsupported attachments and resource
 failures abort instead of reporting a fallback time.
+
+## Combined screen
+
+Stage and read with `--fusion` instead of `--tiles`. Use the same
+commands, fixture, and a new output directory. The base is now the
+production saturation shader from `015526e`, not the earlier control.
+
+```text
+image checks: slim wide split held range steps
+timing order: web base slim wide split held range steps steps range held split wide slim base web
+```
+
+The first three variants apply half-texel support, analytic 32×32 tiling,
+or tile-local composition respectively. `held` combines half-texel support
+and composition. `range` narrows only the second noise term bound using
+the full pinned 96³ texture, not the camera path. Across the 884,736 RGBA
+texels, the integer expression `640*g + 265*b + 95*a` ranges from 17,145
+to 235,835. An affine function commutes with trilinear interpolation;
+the test retains a rounding margin and rejects all other input files.
+`steps` initializes a read-only 8 KiB table once on the GPU. Every
+eligible ray starts inside the box at zero, so the fixed quality-zero
+step recurrence is independent of direction and jitter. The shader still
+executes the same ordered steps and early exits. Moving an operation
+between shader stages may change rounding: neither the hashes nor CPU
+proof alone replace the same-device image checks.

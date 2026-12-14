@@ -19,9 +19,18 @@ const second = {
   sky:first.sky,
   split:'0fb70dede53f56144f62bc66639fd306b226ced9e27c8e16a7fcab0943829601'
 };
+const combined = {
+  base:'26da6c72da5cac3675a6737d106d4102bf3b87a33e8f820208a901b651c64c83',
+  slim:'4fb1b8b20858b053f48aaa38d2b4e1f8fa9978b6fa046a4f8ded0a56baae6da0',
+  wide:'220a0029ed9ef12d6351673f4d17d72c6cb736a5cbfcdf4f60926bdb01e6c47d',
+  split:'d08ed8123a4d88df47aa40cbc117584839fafc2fab13ad94bafe92f527ed86eb',
+  held:'f0f6311c7ca5f2143a259de21805b4149267996589a50d1886b89afeb33fe2d3',
+  range:'e0edf4f7745e51b9049ad2506f3202158fe3d4a44ce26612cc02559b5a5875c4',
+  steps:'f6fb4db7d032ec7bb236b153d55e58f59f085c233851f7ecce004f4333881122'
+};
 const root=process.argv[2];
-assert(process.argv.length===3 || process.argv.length===4&&process.argv[3]==='--tiles');
-const stamps=process.argv[3]==='--tiles'?second:first;
+assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion'].includes(process.argv[3]));
+const stamps=process.argv[3]==='--fusion'?combined:process.argv[3]==='--tiles'?second:first;
 const plan='d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b';
 function read(name,expected) {
   const data=JSON.parse(readFileSync(join(root,name+'.json')));

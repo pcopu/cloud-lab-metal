@@ -1,6 +1,6 @@
 // Modify only the local study build. Bind the dispatch mode at renderer
 // initialization, not per frame: the image comparison owns two instances.
-export function tiles(once) {
+export function tiles(once,fusion) {
   once('final class EnvelopePrograms {',[
     'final class EnvelopePrograms {',
     '    let studyMode = ScreenLog.mode',
@@ -37,6 +37,23 @@ export function tiles(once) {
     '        }',
     end
   ].join('\n'));
+  if(fusion) {
+    once('    let split: TileTracePass?',[
+      '    let split: TileTracePass?',
+      '    let ladder: StepLadderBuffer?'
+    ].join('\n'));
+    once('        if studyMode == "split" {',[
+      '        if studyMode == "steps" {',
+      '            guard let queue = lib.device.makeCommandQueue(),',
+      '                  let b = StepLadderBuffer(lib,on:queue) else { Probe.fail("Step initialization failed.") }',
+      '            ladder = b',
+      '        } else { ladder = nil }',
+      '        if studyMode == "split" || studyMode == "held" {'
+    ].join('\n'));
+    once('bins.studyMode == "split" {','bins.split != nil {');
+    const bind='            render.setFragmentBuffer(ranges,offset:0,index:1)';
+    once(bind,bind+'\n            envelope.bins.ladder?.bind(render)');
+  }
   const compile='let lib = try? device.makeLibrary(source:code,options:options),';
   once(compile,'let lib = ScreenLog.library(device,code,options),');
   once('private enum ScreenLog {',[
