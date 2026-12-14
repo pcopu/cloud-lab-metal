@@ -1,6 +1,6 @@
 # Native Mac demo
 
-The app is an example client, not a dependency of either library. It uses a CAMetalLayer and the renderer’s command queue. On macOS 14+ rendering follows the current display’s refresh clock; macOS 13 uses a timer. The app queues presentation directly on the render command buffer and allows two submissions in flight. The scene stops issuing draws while occluded and, when paused, redraws on interaction. Normal playback never reads back the drawable.
+The app is an example client, not a dependency of either library. It uses a CAMetalLayer and the renderer’s command queue. On macOS 14+ with a Swift 6 compiler it requests one frame of latency from the Metal display link. It follows the supplied presentation clock and presents the supplied drawable after committing the render commands. Earlier compilers keep the view display link on macOS 14+, and macOS 13 uses a timer. All paths allow two GPU submissions in flight. The scene stops issuing draws while occluded and, when paused, redraws on interaction. Normal playback never reads back the drawable.
 
 ## Build locally
 

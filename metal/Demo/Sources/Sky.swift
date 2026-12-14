@@ -50,10 +50,15 @@ final class Sky: NSView {
     func start() {
         guard cancelClock == nil else { return }
         if #available(macOS 14.0, *) {
-            // Follow the display containing this view, including when the
-            // window moves between screens. Render for the intended refresh,
-            // not for an unsynchronized timer's possibly late callback.
+            #if compiler(>=6.0)
+            // Request a shorter queue, not fewer drawable slots. The display
+            // link delivers a drawable and the estimated on-screen time.
+            let clock = CAMetalDisplayLink(metalLayer:surface)
+            clock.preferredFrameLatency = 1
+            clock.delegate = self
+            #else
             let clock = displayLink(target:self,selector:#selector(onDisplayRefresh(_:)))
+            #endif
             clock.add(to:.main,forMode:.common)
             cancelClock = { clock.invalidate() }
         } else {
@@ -104,11 +109,17 @@ final class Sky: NSView {
         resizeSurface()
     }
 
-    private func advance(now: CFTimeInterval) {
+    private func advance(now: CFTimeInterval, supplied: CAMetalDrawable? = nil) {
         guard let window, window.occlusionState.contains(.visible), !window.isMiniaturized else { return }
+        if let supplied, (supplied.texture.width != session.flight.pixels.x ||
+                          supplied.texture.height != session.flight.pixels.y) {
+            // A resize can overtake a queued update. Keep the next draw dirty.
+            invalid = true
+            return
+        }
         if session.tick(milliseconds:now*1000) { invalid = true }
         guard invalid, permits.wait(timeout:.now()) == .success else { return }
-        guard let drawable = surface.nextDrawable() else {
+        guard let drawable = supplied ?? surface.nextDrawable() else {
             permits.signal()
             return
         }
@@ -116,8 +127,11 @@ final class Sky: NSView {
             try renderer.draw(session.state, camera:session.camera.view, time:session.flight.time,
                               options:session.options, into:drawable.texture) { [permits] command in
                 command.addCompletedHandler { _ in permits.signal() }
-                command.present(drawable)
+                if supplied == nil { command.present(drawable) }
             }
+            // The Metal display link requires direct presentation of its
+            // drawable, after draw() has committed the render command buffer.
+            supplied?.present()
             invalid = false
         } catch {
             permits.signal()
@@ -183,4 +197,15 @@ final class Sky: NSView {
         return super.resignFirstResponder()
     }
 }
+
+#if compiler(>=6.0)
+@available(macOS 14.0, *)
+extension Sky: @preconcurrency CAMetalDisplayLinkDelegate {
+    func metalDisplayLink(_ link: CAMetalDisplayLink, needsUpdate update: CAMetalDisplayLink.Update) {
+        // start() associates the link only with the main run loop.
+        precondition(Thread.isMainThread)
+        advance(now:update.targetPresentationTimestamp,supplied:update.drawable)
+    }
+}
+#endif
 #endif

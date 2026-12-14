@@ -131,7 +131,10 @@ export function summarize(run) {
       estimatedMissed60Hz:lost(60),estimatedMissedAtMaximum:run.nominalHz>0?lost(run.nominalHz):null,
       cameraStepMS:stats(gap),cameraStepKM:stats(delta(arrivals,distance)),
       cameraVsSignalMS:stats(gap.map((t,i)=>Math.abs(t-intervals[i]))),
-      submit:numeric('submit'),acquire:numeric('acquire'),gpu:numeric('gpu'),
+      submit:numeric('submit'),
+      // A supplied drawable is already available at callback entry. No
+      // measurement made from inside that callback can time its acquisition.
+      acquire:run.drawableSource==='metal-display-link'?null:numeric('acquire'),gpu:numeric('gpu'),
       presentLatency:web?null:stats(byStart.map(v=>v.present-v.wall))};
   }
   function transition(at,until) {

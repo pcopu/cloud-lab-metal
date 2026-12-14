@@ -805,7 +805,7 @@ physical panel on macOS 14 or newer. Use a fresh directory and the same
 verified offline fixtures described above.
 
 ```sh
-node metal/Demo/Benchmark/realtime-stage.mjs .parity/delivery-input --share-noise
+node metal/Demo/Benchmark/realtime-stage.mjs .parity/delivery-input --share-noise --previous-clock
 node metal/Demo/Benchmark/delivery-stage.mjs .parity/delivery-input .parity/delivery
 # Inside the resulting delivery directory, with a sibling named sealed1:
 shasum -a 256 -c SHA256SUMS

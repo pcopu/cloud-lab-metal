@@ -766,3 +766,34 @@ also selected the correct original program, but read the **prior**
 specialized history on the same surface. That history propagated into
 one Cirrus and two Stratocumulus final pixels, included above. Checking
 only the current draw's dispatch would miss this regression.
+
+## Presentation queue at 65f4217
+
+Eight isolated, visible passes used the same Entry engine, physical 60 Hz
+M2 display, Passage playback, seed edit and light edit as the real-time
+flight above. Each number below comes from a Metal drawable's actual
+presentation time. Delay begins at the render callback, **not** a physical
+input event. Latency and cadence are measured independently: callback delay
+uses the submitting callback in [1,6) seconds; a steady present gap needs
+both presentation endpoints inside [1,6).
+
+| Order | Requested path | Steady presents | Missed refresh estimate | Delay p50 / p95 ms | Present gap p99 / max ms | First visible ms |
+|---:|---|---:|---:|---:|---:|---:|
+| 1 | Standard view link | 297 | 3 | 81.78 / 82.59 | 33.33 / 33.33 | 116.14 |
+| 2 | Two drawable slots | 190 | 110 | 97.38 / 114.64 | 50.00 / 50.00 | 99.47 |
+| 3 | Metal link, one frame | 300 | 0 | 49.96 / 50.05 | 16.67 / 16.67 | 66.57 |
+| 4 | Metal link, two frames | 299 | 1 | 66.62 / 66.71 | 16.67 / 33.33 | 66.58 |
+| 5 | Metal link, two frames | 300 | 0 | 49.95 / 50.04 | 16.67 / 16.67 | 66.58 |
+| 6 | Metal link, one frame | 300 | 0 | 49.95 / 50.05 | 16.67 / 16.67 | 66.59 |
+| 7 | Two drawable slots | 146 | 152 | 98.15 / 114.51 | 50.00 / 50.00 | 116.13 |
+| 8 | Standard view link | 299 | 1 | 66.13 / 66.15 | 33.33 / 33.33 | 99.47 |
+
+Requesting one frame improved the median delay by 31.82 ms in one order
+and 16.18 ms in reverse. It did **not** mean a one-refresh delay. Across
+the entire eight seconds the two one-frame runs still dropped 2 / 3
+drawables and skipped 1 / 2 busy submissions. The first edited seed
+appeared after 66.55 / 83.23 ms; the light edit after 83.21 / 83.23 ms.
+All eight camera replays agreed with the reference path within 8.89×10⁻¹⁶.
+Reducing the drawable pool instead was counterproductive.
+This is a presentation test, not an offscreen throughput result.
+Executable SHA-256: `be9c7366dc1fac4839a71479b25d0239c7601ffb56ac00624280c15311a74a8d`.

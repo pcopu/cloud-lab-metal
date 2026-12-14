@@ -12,7 +12,10 @@ const here = 'Demo/Benchmark/';
 const base = '5d08556c776e64fa5fb09bc92642d5e29b825e46';
 const target = process.argv[2] ?? '.parity/realtime';
 const shared = process.argv[3]==='--share-noise';
-assert(process.argv.length <= (shared?4:3),'Expected [directory] [--share-noise]');
+const previous=shared && process.argv[4]==='--previous-clock';
+assert(process.argv.length <= (previous?5:shared?4:3),'Expected [directory] [--share-noise [--previous-clock]]');
+const previousPin='65f4217a5c9f9e33ce43b30cc081a0cc57104d18';
+const previousRead = path=>execFileSync('git',['show',previousPin+':metal/'+path],{cwd:checkout,encoding:'utf8'});
 const read = path=>readFileSync(join(checkout,'metal',path),'utf8');
 const old = path=>execFileSync('git',['show',base+':metal/'+path],{cwd:checkout,encoding:'utf8'});
 const parts = ['CloudLabMetal/Scene','CloudLabMetal/Scaffold','CloudLabMetal/Frame',
@@ -53,10 +56,14 @@ function save(file,data) {
   writeFileSync(join(target,file),data,{flag:'wx'});
   manifest.push(digest(data)+'  '+file);
 }
-for (const [name,load] of [['Before',old],['After',read]]) {
+for (const [name,load] of [['Before',old],['After',previous?previousRead:read]]) {
   const files = name==='Before' ? parts : [...parts,'CloudLabMetal/TraceEnvelope'];
   const original = files.map(part=>load(part+'.swift')).join('\n');
   let instrumented = observe(original,name==='Before').replace(/^import CloudLab(?:Metal|Flight)[ \t]*$/gm,'');
+  if (!previous && name==='After') {
+    instrumented=once(instrumented,'        advance(now:update.targetPresentationTimestamp,supplied:update.drawable)',
+        '        Live.shared.delivery = "metal-display-link"\n        advance(now:update.targetPresentationTimestamp,supplied:update.drawable)');
+  }
   if (shared) {
     const helper = reuse(read,(before,after)=>{
       instrumented = once(instrumented,before,after);
@@ -72,7 +79,13 @@ const end = probe.indexOf('@main\nprivate struct Run {');
 assert(begin>0 && end>begin);
 let browser = once(probe.slice(begin,end),'text.utf8.count < 100_000','text.utf8.count < 2_000_000');
 browser = once(browser,'try Probe.finish(report)','try Live.shared.report(report)');
-save('Live.swift',read(here+'Screen.swift')+'\n'+read(here+'Realtime.swift')+'\n#if os(macOS)\n'+browser+'\n#endif\n');
+const recording=previous?previousRead:read;
+let live=recording(here+'Realtime.swift');
+if(!previous) {
+  live=once(live,'    static let shared = Live()', '    static let shared = Live()\n    var delivery = "layer"');
+  live=once(live,'        output["engine"] = flightEngineSHA','        output["engine"] = flightEngineSHA\n        output["drawableSource"] = delivery');
+}
+save('Live.swift',recording(here+'Screen.swift')+'\n'+live+'\n#if os(macOS)\n'+browser+'\n#endif\n');
 save('Realtime.js',read(here+'Realtime.js'));
 
 // Share the exact same offline fixture checks with the fixed-workload probe.
