@@ -8,7 +8,8 @@ import { reuse, sharedAssembly } from './share-stage.mjs';
 
 const target = process.argv[2] ?? '.parity/front-verify';
 const mirrored = process.argv[3] === '--decks';
-assert(process.argv.length <= 3 || (mirrored && process.argv.length === 4));
+const routes = process.argv[3] === '--routes';
+assert(process.argv.length <= 3 || ((mirrored || routes) && process.argv.length === 4));
 const here = 'Demo/Benchmark/';
 const read = file => readFileSync(join(checkout,'metal',file),'utf8');
 const parts = ['CloudLabMetal/Scene','CloudLabMetal/Scaffold','CloudLabMetal/Frame',
@@ -53,13 +54,20 @@ once('    // INSERT_SERIAL',serial+[
   '        try report(device,records,ready:ready)',
   '    }'
 ].join('\n'));
+if (routes) {
+  const { attachRoutes } = await import('./route-study.mjs');
+  attachRoutes(once);
+  swift += '\n'+read('Demo/Sources/Playback.swift').replace(/^import CloudLab(Metal|Flight)[ \t]*$/gm,'');
+}
 if (mirrored) {
   const { attachDecks } = await import('./deck-study.mjs');
   attachDecks(once);
   swift += '\n'+read(here+'DeckRanges.swift');
 }
 assert(!swift.includes('WebKit') && !swift.includes('import AppKit'));
-assert.equal(digest(swift),mirrored
+assert.equal(digest(swift),routes
+  ? '07ec58da54b645a403811f0d87fd163f7b3a29c20faa11e9a386688ebc73244f'
+  : mirrored
   ? '89f8f5bb9d4f6152f1e9aabfba53480700158f11162c4f27574b31a195c62769'
   : 'cdb4722535ba6858cd2839904438248a806df8dd7989010b0270832e1c2a12dc');
 mkdirSync(target,{recursive:true});

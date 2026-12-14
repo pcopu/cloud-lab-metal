@@ -8,7 +8,8 @@ import { checkout, digest, pinned } from '../../tools/pin.mjs';
 const target = process.argv[2];
 const mirrored = process.argv.length === 4 && process.argv[3] === '--decks';
 const browser = process.argv.length === 4 && process.argv[3] === '--web';
-assert((process.argv.length === 3 || mirrored || browser) && /^\.parity\/[a-zA-Z0-9_-]{1,64}$/.test(target),
+const routes = process.argv.length === 4 && process.argv[3] === '--routes';
+assert((process.argv.length === 3 || mirrored || browser || routes) && /^\.parity\/[a-zA-Z0-9_-]{1,64}$/.test(target),
   'Specify a new private output, e.g. .parity/front-local');
 const root = realpathSync(checkout);
 assert.equal(realpathSync('.'),root,'Run from the checkout root');
@@ -59,6 +60,7 @@ mkdirSync(dir,{mode:0o700});
 if (browser) await import('./family-stage.mjs');
 else await import('./front-stage.mjs');
 assert.equal(digest(readFileSync(join(dir,'SHA256SUMS'))),
+  routes ? '4224edf3cbfc955264ec4dbb7fbf3a57ebc4fb78a4445fc6c24e89a597080364' :
   browser ? '06f240d25ddbec6c6aca0336a43d4d071927d56d89d3e0330f5dbb182cbaa83c' :
   mirrored ? '8f46322f1c5efc1bfc18fffe4d4f386c9d3c2289a40ef6b8c3c10cf508276b2e'
            : 'd8cda3d91be5814451a2e3c2bc2f60968eb6dd94317a0b7f4057c457de26c810');

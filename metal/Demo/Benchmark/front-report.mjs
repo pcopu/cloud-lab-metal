@@ -7,14 +7,19 @@ import { digest } from '../../tools/pin.mjs';
 
 const dir = process.argv[2] ?? '.parity/front-verify';
 const flags = process.argv.slice(3);
-assert(flags.every(flag => ['--decks','--timing','--web'].includes(flag)));
+assert(flags.every(flag => ['--decks','--timing','--web','--routes'].includes(flag)));
 assert.equal(new Set(flags).size,flags.length);
 const mirrored = flags.includes('--decks');
 const browser = flags.includes('--web');
 assert(!browser || flags.length===1,'--web compares only the audited production arm, not experiments');
-const prior = mirrored ? 'front' : 'base';
-const candidate = mirrored ? 'decks' : 'front';
-const schedules = {
+const routes = flags.includes('--routes');
+assert(!routes || !mirrored,'Separate timelines must be run independently');
+const prior = mirrored || routes ? 'front' : 'base';
+const candidate = mirrored ? 'decks' : routes ? 'routes' : 'front';
+const schedules = routes ? {
+  front:'618652bf260840be7cfda4dac2c1d6c8b51fb3a7d532ae0cec618592c64aba2c',
+  routes:'26b6e6ef415eee45445a01ce1131b4840702bda7e49f2f79a9750126ad7249b1'
+} : {
   decks:'4d33ce0d6ac594b4441757ab8d0f4d0a3636851cfa7a6ed4b7ad394cdc49ff2f',
   base:'1d9a95389313548a38312773c643bc4c993d0725ddbbe22d54708b473a2f1b41',
   front:'f943e0e15e9d2bccd4557dd451f61a78cb905413e135ad0313e9a1b9ac7849f5'
@@ -24,7 +29,9 @@ const program = {
   base:'3ceead6c2bfff3d0acb057b106c7824891f3a8a50d3ff85cf50d3c1b1c6f8361',
   front:'247c4e2ace78df7c01c7c8c0222eb732903c3a4e84471263cb9a074b1dfd60fc'
 };
-let device,webRenderer;
+// A routes arm changes only admission; both bind the same shader.
+program.routes=program.front;
+let device,webRenderer,routePlan;
 function read(name,mode,count) {
   const o = JSON.parse(readFileSync(join(dir,name+'.json')));
   if(mode==='web'){
@@ -42,23 +49,33 @@ function read(name,mode,count) {
     assert.equal(o.mode,mode);
     assert.equal(o.program,program[mode]);
   }
-  assert.equal(o.plan,'41f6b12b5733310febcf91ee4f53b8883bcab391356a2d8dae33594e90b9f57a');
-  assert.equal(o.contract,'3d0dd634f1b8d21900688621f4dfa921e90230d0a4f99c319704ca02dd5d4f1f');
+  if(routes){
+    // Apple and Linux libm may differ in low Double bits. The running
+    // machine must produce one exact plan and the portable packed inputs.
+    hash(o.plan);
+    routePlan ??= o.plan;
+    assert.equal(o.plan,routePlan);
+    assert.equal(o.contract,'84c1ea2c1b9c4692c06ce34d950f43c39a6b76ee0af5a4d460910853b8ea4214');
+  } else {
+    assert.equal(o.plan,'41f6b12b5733310febcf91ee4f53b8883bcab391356a2d8dae33594e90b9f57a');
+    assert.equal(o.contract,'3d0dd634f1b8d21900688621f4dfa921e90230d0a4f99c319704ca02dd5d4f1f');
+  }
   assert.equal(o.records.length,count);
   return o;
 }
 const changes = [];
 const controls = {};
 const hash = x=>assert.match(x,/^[0-9a-f]{64}$/);
-for(const mode of (mirrored ? ['base','front','decks'] : ['base','front'])){
-  const {records} = read('audit-'+mode,mode,352);
+const arms=mirrored ? ['base','front','decks'] : [prior,candidate];
+for(const mode of arms){
+  const {records} = read('audit-'+mode,mode,routes?376:352);
   const schedule = records.map(({cache,current,extra,id,pixels,primary,write})=>
     ({cache,current,extra,id,pixels,primary,write}));
   assert.equal(digest(JSON.stringify(schedule)),schedules[mode]);
   for(const [i,r] of records.entries()){
     for(const k of ['args','final','history'])hash(r[k]);
-    if(mode==='base') continue;
-    const control = controls.base[i];
+    if(mode===arms[0]) continue;
+    const control = controls[arms[0]][i];
     assert.equal(control.args,r.args);
     for(const k of ['id','pixels','cache','write','primary'])assert.deepEqual(control[k],r[k]);
     for(const part of ['final','history']){
@@ -69,7 +86,7 @@ for(const mode of (mirrored ? ['base','front','decks'] : ['base','front'])){
 }
 const rows=controls[candidate];
 const fresh=i=>rows[i].extra && !controls[prior][i].extra;
-if (mirrored) {
+if (mirrored || routes) {
   // Existing acceleration must continue independently of any new selection.
   assert(rows.every((r,i)=>r.extra || !controls[prior][i].extra));
 }
@@ -80,6 +97,12 @@ const outcome = {
   added:rows.filter((r,i)=>fresh(i)).length,changed:changes,
   timeline:rows.slice(0,224).filter(r=>r.extra).length
 };
+if(routes){
+  outcome.plan=routePlan;
+  outcome.warmAdded=rows.slice(0,224).filter((_,i)=>i%16>=4&&fresh(i)).length;
+  assert.deepEqual([outcome.primary,outcome.extended,outcome.fallback,outcome.warmAdded],
+    [14,212,150,99]);
+}
 if(changes.length){
   console.log(JSON.stringify(outcome,null,2));
   process.exitCode=2;
@@ -111,6 +134,14 @@ if(changes.length){
     const api=mode==='web'?'web':'metal';
     witness[api]??=samples;
     assert.deepEqual(samples,witness[api]);
+    if(routes){
+      const packs=Array.from({length:14},(_,k)=>records.slice(16*k+4,16*k+16));
+      const active=records.filter((_,j)=>j%16>=4&&fresh(j));
+      assert.equal(active.length,outcome.warmAdded);
+      return {mode,ready,first:records.filter((_,j)=>j%16===0).map(r=>r.wall),
+        all:stats(packs.flat()),active:stats(active),byGroup:packs.map(stats),
+        presets:stats(packs.slice(0,6).flat()),homes:stats(packs.slice(6).flat())};
+    }
     const groups=Array.from({length:8},(_,k)=>records.slice(28*k+4,28*k+28));
     const all=groups.flat(), active=records.filter((_,j)=>j%28>=4&&fresh(j));
     return {mode,ready,first:records.filter((_,j)=>j%28===0).map(r=>r.wall),all:stats(all),

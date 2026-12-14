@@ -1058,3 +1058,61 @@ report separates setup, first-draw times, Home and Guide, and the 192
 scored poses. Each speed ratio divides Metal throughput by WebKit
 throughput in that order. GPU times not supplied by WebKit stay null.
 No frame-submission or display rate is inferred.
+
+## Authored flights and longer sessions (experimental)
+
+**Home and Guide are not the six named flights.** Selecting a flight
+changes the camera, light and motion together. Four of the non-mirrored
+flight presets have at least one component outside the moving path's
+ordinary ±1 flow limit. At default wind 1.6 the extra path's 90 phase
+limit also corresponds to 56.25 seconds of uninterrupted playback.
+A fallback still renders the full original image.
+
+This experiment compares the current Metal control, `front`, with
+`routes`: exactly the same fragment and tile program but feeding the
+existing conservative displacement formula the full requested flow
+magnitudes through ±2 and the actual absolute wind phase through 1,000.
+Neither the clock nor the uniforms are clamped. Both arms keep the
+inside-Cumulus optimization first, skip the two reflected families, and
+retain every other dispatch guard. There is no WebKit arm in this study.
+
+Run from the checkout after preparing the local inputs as above:
+
+```sh
+set -eu
+node metal/Demo/Benchmark/front-local.mjs .parity/route-verify --routes
+(
+  set -C
+  cd .parity/route-verify
+  bash build-local.sh
+  ./Timing audit front > audit-front.json
+  ./Timing audit routes > audit-routes.json
+)
+node metal/Demo/Benchmark/front-report.mjs .parity/route-verify --routes
+```
+
+Require exact equality for all 376 final images, histories, argument
+digests and cache counts. The profiler samples the actual Playback
+controller at fixed elapsed times: six named flights to 60 seconds, then
+eight freshly selected Home views to 650 seconds. Each group has 16
+full-size poses. The extra 152 smaller draws exercise quality, blends,
+rate and phase boundaries, and a cached return from a diagnostic view.
+The Apple builds must agree on the exact JSON plan; the packed Float32
+contract and both complete dispatch schedules are pinned independently.
+
+Only after the image gate passes, collect both straight and reverse
+orders. The first four draws after each switch are excluded; compare
+168 warm draws in total and report the 99 newly enabled ones separately.
+Keep the original mixed-family and fixed Sun-gate numbers separate.
+
+```sh
+(
+  set -eC
+  cd .parity/route-verify
+  ./Timing timing front > 1-front.json
+  ./Timing timing routes > 2-routes.json
+  ./Timing timing routes > 3-routes.json
+  ./Timing timing front > 4-front.json
+)
+node metal/Demo/Benchmark/front-report.mjs .parity/route-verify --routes --timing
+```
