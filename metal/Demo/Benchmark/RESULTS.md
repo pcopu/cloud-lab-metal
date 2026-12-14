@@ -1055,3 +1055,50 @@ device allocations, **not** process RSS, FPS or a browser comparison.
 
 Executable SHA-256:
 `7291f3592ada6834da9e9b9fc36df3d65cad1abbe0544270225b7846b7e2e454`.
+
+## Eight families against WebGL 2 on the same M2
+
+[Mixed replay procedure](README.md#moving-families-versus-webkit-separate-from-sun-gate).
+This is **not** the 124-draw Sun gate. The separate 224-draw program
+uses eight 28-draw blocks. Count 24 draws per block after four cold
+and warm-up draws, for 192 timed 1283 × 779 views per run. Serial
+offscreen wall time through completion, not callbacks or display FPS.
+
+| Run | Backend | FPS | Median ms | p95 ms | p99 ms | >33⅓ ms | Setup ms |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 1 | WebKit | 36.66 | 27.00 | 38.00 | 38.00 | 15 | 1745.00 |
+| 2 | Metal | 48.97 | 18.33 | 31.93 | 33.11 | 0 | 32.46 |
+| 3 | Metal | 46.50 | 19.87 | 33.02 | 34.35 | 8 | 26.13 |
+| 4 | WebKit | 30.91 | 32.00 | 45.00 | 46.00 | 73 | 77.00 |
+
+Metal improved aggregate throughput **33.6% and 50.4%** in the two
+orders. Setup is the harness-reported ready interval, not a frame
+time. The first browser setup was much slower than its subsequent
+launch. Each pair below shows WebKit → Metal FPS, even when Metal
+ran first.
+
+| Family | WebKit first | Ratio | Metal first | Ratio |
+|---|---:|---:|---:|---:|
+| Cumulus | 45.03 → 102.04 | 2.266× | 43.96 → 100.06 | 2.276× |
+| Cumulonimbus | 40.54 → 70.08 | 1.729× | 36.14 → 68.40 | 1.892× |
+| Cirrus | 28.07 → 39.85 | 1.420× | 23.72 → 38.13 | 1.608× |
+| Lenticular | 38.40 → 48.59 | 1.265× | 31.83 → 46.05 | 1.447× |
+| Mammatus | 35.66 → 52.82 | 1.481× | 29.23 → 49.91 | 1.707× |
+| Stratocumulus | 37.68 → 34.21 | 0.908× | 30.65 → 32.13 | 1.048× |
+| Supercell | 33.66 → 56.13 | 1.668× | 27.30 → 52.99 | 1.941× |
+| Sea of clouds | 39.34 → 36.17 | 0.919× | 31.91 → 33.93 | 1.063× |
+
+The six non-repeating families together reached 1.562× and 1.748×
+WebKit throughput. The two mirrored families still use fallback:
+0.913× and 1.055×. They did **not** beat WebGL consistently. Nor does
+the Cumulus **subset** imply 2× on the full Sun workload. Every RGB
+probe matched across both backends and both orders, one sampled pixel
+per draw (224 per run), not an all-pixel WebKit comparison. Both Metal
+arms used the same executable as the 352-image moving-family audit.
+
+WebKit control executable SHA-256:
+`f92ed445788e03d72b74f32af8744bd69aea8ff525ebd3f667b53fe7656f9e9a`.
+Metal executable SHA-256:
+`d1ccb3eb45741fe6dc4ef35220e4a081ef2e6ada3c56877722da63d8c08f708a`.
+Replay plan SHA-256:
+`41f6b12b5733310febcf91ee4f53b8883bcab391356a2d8dae33594e90b9f57a`.
