@@ -4,9 +4,10 @@ The app is an example client, not a dependency of either library. It uses a CAMe
 
 ## Build locally
 
-From a clean Git clone on a Mac with a Metal GPU, macOS 13+, Swift 5.9+ and Node.js 20+:
+From a clean Git clone on a Mac with a Metal GPU, macOS 13+, Swift 5.9+ and Node.js 20+. Obtain a separate local checkout of the [original reference at f248776](https://github.com/lovisdotio/cloud-lab/tree/f248776f42401642afb877dee238faee870b957b). Point to its root, not an individual file:
 
 ```sh
+export CLOUDLAB_REFERENCE="/absolute/path/to/the/original/cloud-lab"
 npm ci --prefix metal/tools --ignore-scripts
 node metal/Demo/stage.mjs .parity/desktop
 bash .parity/desktop/build.sh
@@ -17,7 +18,7 @@ Choose a fresh output directory for each build. The first step installs the pinn
 
 For SwiftPM development, prepare once with `node metal/tools/prepare.mjs` and run `swift run --package-path metal/Demo --scratch-path .parity/dev CloudLabDemo`. This uses the library products without combining their source. It does not install an app bundle.
 
-The [same-device benchmark](Benchmark/README.md) measures browser and Metal frame cost separately from display cadence. The [standalone viewer target](Download/README.md) builds without packaging reference material and asks for verified local inputs on first launch.
+The [same-device benchmark on port](https://github.com/pcopu/cloud-lab-metal/blob/port/metal/Demo/Benchmark/README.md) measures browser and Metal frame cost separately from display cadence. The [standalone viewer target](Download/README.md) builds without packaging reference material and asks for verified local inputs on first launch.
 
 ## Play
 

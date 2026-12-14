@@ -1,16 +1,16 @@
 // Produce private local build inputs from an exact reference and clean checkout.
 // This folder includes the generated recipes and shader. Never redistribute it.
-import '../tools/prepare.mjs';
-import { cleanPort } from '../tools/provenance.mjs';
+import { prepare } from '../tools/prepare.mjs';
+import { buildRevision } from '../tools/provenance.mjs';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkout, digest, pinned } from '../tools/pin.mjs';
+import { checkout, digest } from '../tools/pin.mjs';
 
-const pin = cleanPort(process.argv.includes('--development'));
-const assets = pinned();
+const pin = buildRevision(process.argv.includes('--development'));
 const target = process.argv[2] || '.parity/desktop';
 if (target.startsWith('--')) throw Error('Specify the target directory first.');
 if (existsSync(target) && readdirSync(target).length) throw Error('Choose a fresh directory, not an existing build.');
+const assets = await prepare();
 mkdirSync(target,{recursive:true});
 const sha = [];
 function save(name,input) {

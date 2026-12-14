@@ -16,15 +16,16 @@ The viewer does not need Xcode, Node, browser sign-in or a network connection at
 
 ### Prepare a local candidate
 
-Use a fresh directory and the current macOS SDK:
+Use a fresh directory and the current macOS SDK. For the final local verification command, set `CLOUDLAB_REFERENCE` to the separately obtained original checkout:
 
 ```sh
+export CLOUDLAB_REFERENCE="/absolute/path/to/the/original/cloud-lab"
 node metal/Demo/Download/stage.mjs .parity/client
 node metal/Demo/Download/audit.mjs .parity/client --source
 mkdir .parity/client/modules
 bash .parity/client/build.sh "$PWD/.parity/client/modules"
 node metal/Demo/Download/audit.mjs .parity/client --app
-".parity/client/Cloud Lab.app/Contents/MacOS/CloudLab" --verify "$PWD"
+".parity/client/Cloud Lab.app/Contents/MacOS/CloudLab" --verify "$CLOUDLAB_REFERENCE"
 ```
 
 The build itself reads only this project's Swift sources, offline translation adapter and plist. It can run without the pinned reference. The last command separately checks a local reference directory and exercises the actual renderer and controls. Running with a missing or invalid directory must return an error, not run a placeholder demo. The output targets the build Mac’s CPU architecture. Before publishing, verify the `arm64` slice with `lipo -archs "Cloud Lab.app/Contents/MacOS/CloudLab"`.
