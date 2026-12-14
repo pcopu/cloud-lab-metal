@@ -958,3 +958,55 @@ that and the next three settling draws. The other 24 are twelve moving
 Home draws and twelve guide draws. Use the totals for each of the two
 orders, not a mean of the eight FPS values. A missing pipeline, changed
 witness, or unexpected fallback is a failed run.
+
+### Mirrored-layer extension (separate experiment)
+
+The two deck formations repeat by reflection, not by clamping at the
+edge of one volume. The optional `--decks` build gives them a different
+tile pass. It covers all 42 units of slab travel plus the last jittered
+step. Each of the 32 lanes bounds a distance band, including signed
+motion and vertical displacement, then folds its horizontal intervals
+at **all** mirror seams. It queries the original trilinear support in the
+existing prefix. It does not replace any density, light or history sample
+inside the surviving interval. A mask is meaningful only in the moving,
+unblended path for the validated ranges of the uniforms.
+
+Use a fresh local directory. Generate inputs as above. This builds a
+different executable; do not reuse JSON from an earlier two-arm run.
+
+```sh
+node metal/Demo/Benchmark/front-local.mjs .parity/mirror-verify --decks
+(
+  set -e
+  cd .parity/mirror-verify
+  bash build-local.sh
+  shasum -a 256 Timing
+  for mode in base front decks; do
+    ./Timing audit "$mode" > "audit-$mode.json"
+  done
+)
+node metal/Demo/Benchmark/front-report.mjs .parity/mirror-verify --decks
+```
+
+Every arm must match the control's complete final **and** history
+images. Relative to `front`, `decks` must add 70 eligible views: 56 in
+the full-size timeline and 14 in the edge cases. It must not turn off
+existing accelerations or enable still or diagnostic renders.
+
+Only after that check passes, use the same binary to time the change:
+
+```sh
+(
+  set -e
+  cd .parity/mirror-verify
+  ./Timing timing front > 1-front.json
+  ./Timing timing decks > 2-decks.json
+  ./Timing timing decks > 3-decks.json
+  ./Timing timing front > 4-front.json
+)
+node metal/Demo/Benchmark/front-report.mjs .parity/mirror-verify --decks --timing
+```
+
+Here `active` is just the newly enabled layer draws (48 scored per run).
+`all` still covers 192 draws, including the six other families. A change
+in eligible samples or in this Metal-only test is not a WebGL speedup.

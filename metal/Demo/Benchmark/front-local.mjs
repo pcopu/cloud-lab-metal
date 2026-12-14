@@ -6,7 +6,8 @@ import { join, resolve } from 'node:path';
 import { checkout, digest } from '../../tools/pin.mjs';
 
 const target = process.argv[2];
-assert(process.argv.length === 3 && /^\.parity\/[a-zA-Z0-9_-]{1,64}$/.test(target),
+const mirrored = process.argv.length === 4 && process.argv[3] === '--decks';
+assert((process.argv.length === 3 || mirrored) && /^\.parity\/[a-zA-Z0-9_-]{1,64}$/.test(target),
   'Specify a new private output, e.g. .parity/front-local');
 const root = realpathSync(checkout);
 assert.equal(realpathSync('.'),root,'Run from the checkout root');
@@ -50,7 +51,8 @@ for (const [name,bytes,pin] of files) {
 mkdirSync(dir,{mode:0o700});
 await import('./front-stage.mjs');
 assert.equal(digest(readFileSync(join(dir,'SHA256SUMS'))),
-  'd8cda3d91be5814451a2e3c2bc2f60968eb6dd94317a0b7f4057c457de26c810');
+  mirrored ? '8f46322f1c5efc1bfc18fffe4d4f386c9d3c2289a40ef6b8c3c10cf508276b2e'
+           : 'd8cda3d91be5814451a2e3c2bc2f60968eb6dd94317a0b7f4057c457de26c810');
 const assembly = readFileSync(join(dir,'assemble.sh'),'utf8');
 assert.equal(digest(assembly),'d25e57b4167825d89a141a5e53860e1db7cd1571bac2d503d5d0c404a93b151e');
 const compiler = assembly.indexOf('xcrun --sdk macosx swiftc');

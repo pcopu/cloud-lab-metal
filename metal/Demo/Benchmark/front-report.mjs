@@ -6,11 +6,19 @@ import { strict as assert } from 'node:assert';
 import { digest } from '../../tools/pin.mjs';
 
 const dir = process.argv[2] ?? '.parity/front-verify';
+const flags = process.argv.slice(3);
+assert(flags.every(flag => ['--decks','--timing'].includes(flag)));
+assert.equal(new Set(flags).size,flags.length);
+const mirrored = flags.includes('--decks');
+const prior = mirrored ? 'front' : 'base';
+const candidate = mirrored ? 'decks' : 'front';
 const schedules = {
+  decks:'4d33ce0d6ac594b4441757ab8d0f4d0a3636851cfa7a6ed4b7ad394cdc49ff2f',
   base:'1d9a95389313548a38312773c643bc4c993d0725ddbbe22d54708b473a2f1b41',
   front:'f943e0e15e9d2bccd4557dd451f61a78cb905413e135ad0313e9a1b9ac7849f5'
 };
 const program = {
+  decks:'871c627025284fbcc6444f79211ff4c68603e3c2eb971d8c530a5197bbd15ecb',
   base:'3ceead6c2bfff3d0acb057b106c7824891f3a8a50d3ff85cf50d3c1b1c6f8361',
   front:'247c4e2ace78df7c01c7c8c0222eb732903c3a4e84471263cb9a074b1dfd60fc'
 };
@@ -30,7 +38,7 @@ function read(name,mode,count) {
 const changes = [];
 const controls = {};
 const hash = x=>assert.match(x,/^[0-9a-f]{64}$/);
-for(const mode of ['base','front']){
+for(const mode of (mirrored ? ['base','front','decks'] : ['base','front'])){
   const {records} = read('audit-'+mode,mode,352);
   const schedule = records.map(({cache,current,extra,id,pixels,primary,write})=>
     ({cache,current,extra,id,pixels,primary,write}));
@@ -42,23 +50,28 @@ for(const mode of ['base','front']){
     assert.equal(control.args,r.args);
     for(const k of ['id','pixels','cache','write','primary'])assert.deepEqual(control[k],r[k]);
     for(const part of ['final','history']){
-      if(control[part]!==r[part])changes.push({id:r.id,part,extra:r.extra});
+      if(control[part]!==r[part])changes.push({mode,id:r.id,part,extra:r.extra});
     }
   }
   controls[mode]=records;
 }
-const rows=controls.front;
+const rows=controls[candidate];
+const fresh=i=>rows[i].extra && !controls[prior][i].extra;
+if (mirrored) {
+  // Existing acceleration must continue independently of any new selection.
+  assert(rows.every((r,i)=>r.extra || !controls[prior][i].extra));
+}
 const outcome = {
-  device,frames:rows.length,primary:rows.filter(r=>r.primary).length,
+  device,prior,candidate,frames:rows.length,primary:rows.filter(r=>r.primary).length,
   extended:rows.filter(r=>r.extra).length,fallback:rows.filter(r=>!r.primary&&!r.extra).length,
   pixelsPerBuffer:rows.reduce((sum,r)=>sum+r.pixels,0),
-  changed:changes,
+  added:rows.filter((r,i)=>fresh(i)).length,changed:changes,
   timeline:rows.slice(0,224).filter(r=>r.extra).length
 };
 if(changes.length){
   console.log(JSON.stringify(outcome,null,2));
   process.exitCode=2;
-} else if(process.argv[3]==='--timing') {
+} else if(flags.includes('--timing')) {
   const mean=series=>series.reduce((a,b)=>a+b,0)/series.length;
   function stats(records) {
     const t=records.map(r=>r.wall).sort((a,b)=>a-b);
@@ -67,7 +80,7 @@ if(changes.length){
       p50:p(.5),p95:p(.95),p99:p(.99),over33:t.filter(v=>v>1000/30).length};
   }
   let witness;
-  outcome.runs=['base','front','front','base'].map((mode,i)=>{
+  outcome.runs=[prior,candidate,candidate,prior].map((mode,i)=>{
     const {ready,records} = read((i+1)+'-'+mode,mode,224);
     assert(Number.isFinite(ready)&&ready>0);
     for(const r of records){
@@ -79,7 +92,7 @@ if(changes.length){
     witness??=samples;
     assert.deepEqual(samples,witness);
     const groups=Array.from({length:8},(_,k)=>records.slice(28*k+4,28*k+28));
-    const all=groups.flat(), active=records.filter((_,j)=>j%28>=4&&rows[j].extra);
+    const all=groups.flat(), active=records.filter((_,j)=>j%28>=4&&fresh(j));
     return {mode,ready,first:records.filter((_,j)=>j%28===0).map(r=>r.wall),all:stats(all),
       active:stats(active),byKind:groups.map(stats),
       homes:stats(groups.flatMap(g=>g.slice(0,12))),
@@ -87,6 +100,6 @@ if(changes.length){
   });
   console.log(JSON.stringify(outcome,null,2));
 } else {
-  assert.equal(process.argv.length,3);
+  assert(process.argv.length >= 3);
   console.log(JSON.stringify(outcome,null,2));
 }

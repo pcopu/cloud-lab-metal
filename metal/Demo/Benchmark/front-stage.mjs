@@ -7,6 +7,8 @@ import { checkout, digest } from '../../tools/pin.mjs';
 import { reuse, sharedAssembly } from './share-stage.mjs';
 
 const target = process.argv[2] ?? '.parity/front-verify';
+const mirrored = process.argv[3] === '--decks';
+assert(process.argv.length <= 3 || (mirrored && process.argv.length === 4));
 const here = 'Demo/Benchmark/';
 const read = file => readFileSync(join(checkout,'metal',file),'utf8');
 const parts = ['CloudLabMetal/Scene','CloudLabMetal/Scaffold','CloudLabMetal/Frame',
@@ -51,8 +53,15 @@ once('    // INSERT_SERIAL',serial+[
   '        try report(device,records,ready:ready)',
   '    }'
 ].join('\n'));
+if (mirrored) {
+  const { attachDecks } = await import('./deck-study.mjs');
+  attachDecks(once);
+  swift += '\n'+read(here+'DeckRanges.swift');
+}
 assert(!swift.includes('WebKit') && !swift.includes('import AppKit'));
-assert.equal(digest(swift),'cdb4722535ba6858cd2839904438248a806df8dd7989010b0270832e1c2a12dc');
+assert.equal(digest(swift),mirrored
+  ? '89f8f5bb9d4f6152f1e9aabfba53480700158f11162c4f27574b31a195c62769'
+  : 'cdb4722535ba6858cd2839904438248a806df8dd7989010b0270832e1c2a12dc');
 mkdirSync(target,{recursive:true});
 const manifest = [];
 function save(name,bytes) {

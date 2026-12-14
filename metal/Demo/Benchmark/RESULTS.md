@@ -1005,3 +1005,23 @@ frames in every run. All 224 RGB probes matched across all four runs.
 
 Study source: `e6cf914`. Executable SHA-256:
 `d1ccb3eb45741fe6dc4ef35220e4a081ef2e6ada3c56877722da63d8c08f708a`.
+
+## Mirrored layers: validation work only
+
+The `--decks` experiment is **not** a production optimization or a speed
+claim. The two mirrored families normally stay on the unchanged path.
+Its added pass computes a candidate tile interval in reflected space.
+The matching [audit](README.md#mirrored-layer-extension-separate-experiment)
+requires three fresh Metal captures before any timing is meaningful.
+
+In a separate, offline WebGL 2 oracle replay, substituting those intervals
+for the two mirror families left full images and continuation histories
+unchanged on 88 draws (56,747,324 pixels per buffer, 70 newly eligible).
+This included 56 full-resolution poses. A Float32 replay of the authored
+interval arithmetic and an independent host calculation disagreed on
+the **bounds** of 149 of 223,988 tiles. All 36,688 visible pixels of
+those tiles were checked against the unculled ray loop. No occupied
+sample was omitted among 1,254,292 skipped out of 4,428,853 tested steps.
+A deliberately empty interval failed the same check on all 256 pixels of
+a selected occupied tile. This does not establish how Apple's Metal
+compiler rounds trigonometry, or whether a new prepass pays for itself.
