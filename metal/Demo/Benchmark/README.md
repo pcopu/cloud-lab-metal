@@ -795,3 +795,37 @@ by family, not as a replacement for the Sun gate or presentation test.
 To run only the family image gate, stop after `./Timing pixels` and pass
 `--pixels-only` to the report command. This mode validates all 64 image
 pairs and returns no timing or speed estimate.
+
+## Presentation-queue study (not an offscreen throughput test)
+
+The [delivery adapter](delivery-stage.mjs) needs the exact current arm of
+the shared-noise [elapsed-time flight](realtime-stage.mjs). It rejects a
+different source digest. Run it only on a 2×, 60 Hz, awake, unmirrored
+physical panel on macOS 14 or newer. Use a fresh directory and the same
+verified offline fixtures described above.
+
+```sh
+node metal/Demo/Benchmark/realtime-stage.mjs .parity/delivery-input --share-noise
+node metal/Demo/Benchmark/delivery-stage.mjs .parity/delivery-input .parity/delivery
+# Inside the resulting delivery directory, with a sibling named sealed1:
+shasum -a 256 -c SHA256SUMS
+bash assemble.sh ../sealed1 "$PWD/modules" --share-noise
+i=0
+for arm in standard duo metal1 metal2 metal2 metal1 duo standard; do
+  i=$((i+1))
+  ./After "$arm" > "$i-$arm.json" || exit 1
+done
+# From the repository root:
+node metal/Demo/Benchmark/delivery-report.mjs .parity/delivery
+```
+
+Standard retains the existing view display link. Duo changes only the
+maximum layer drawable count to two. Metal1 and Metal2 use Apple's
+[Metal display link](https://developer.apple.com/documentation/quartzcore/cametaldisplaylink)
+with a [requested frame latency](https://developer.apple.com/documentation/quartzcore/cametaldisplaylink/preferredframelatency)
+of one or two, advance the same flight to the link's target presentation
+timestamp and present the supplied drawable after committing GPU work.
+The system may take longer than requested. The acquisition wait is not
+observable in these two callback types. Callback-to-presentation latency
+does not include the time before the callback or physical input latency.
+Always compare actual presented gaps and drops alongside the latency.
