@@ -456,3 +456,37 @@ from the production saturated flight at 015526e:
 The compiler can reschedule these operations or increase register pressure.
 Measure the result and reject image regressions; do not infer a speedup
 from the shape of the source.
+
+## In-volume certificate study
+
+This is an isolated screen on the exact occupied-box control at
+`0e5c922`. Stage and report with `--atlas`. The same read-only
+`--share-noise` option is available on assembly.
+
+```text
+image checks: cached direct uniform compact schedule proof selective
+timing order: web base cached direct uniform compact schedule proof selective selective proof schedule compact uniform direct cached base web
+```
+
+* **cached, direct, uniform, compact** compare four ways to consult the
+  same 44,800-byte occupancy mask before advection. A set bit says
+  “unknown,” not “occupied”: perform the original sample. A zero bit
+  certifies that all supported positions map to empty space in a
+  half-second interval of shader time. The mask uses the actual noise
+  data's wrapping finite-difference maxima, conservative analytic bounds
+  on the warp, full motion through this interval, trilinear support and
+  the production integer prefix. Only an in-bounds sample can be skipped.
+  The variants use a cached 32-bit word, an uncached word, the constant
+  address space, or an unconditional in-range read with a guarded bit test.
+* **schedule** moves the six unchanged light and density reads ahead
+  of their first consumers. It uses no extra mask.
+* **proof, selective** bound the second erosion tap with a 24³ RG8
+  min/max table made locally from the pinned 96³ texture. Both require
+  the known table hash. They differ only in when to consult it, not in
+  what counts as proof. Uncertain samples keep the original calculation.
+
+The report requires exactly 10 masks for 124 draws or eight masks for
+11 image pairs. Key changes include the field generation, flow, offset
+and shader time (scaled by the speed control). Moving only the light
+does not change the mask. Controls and unrelated variants may not
+generate or use a mask. All results include the cost of each regeneration.

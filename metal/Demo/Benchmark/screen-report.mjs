@@ -54,14 +54,32 @@ const flow = {
   ahead:'fce435921ef89d56d5a6eb9cd673a996fc1a8ebec30a09352a79f19345e661fc',
   beams:'6fb810117e3dfe7122e1b2deb475256f72852dd90baddb9296cc28cd66bcb27a'
 };
+const atlas = {
+  base:'e37be5662d47d32cc8bdbb97a97d913d6b8492798fb918cc09a59e3c32609653',
+  cached:'5baf94deafd41274b1724277c52f5e7cf8cc20dfc25b173a85f6bca3121d6a2a',
+  direct:'fda04f538722f07f678ba79265473d025c7df1cf63b1623ed9c62e1f31401375',
+  uniform:'5357b13cb85abd1c56fd5ff5514b2a19c748d599335b8274bcfe65b55b8ae2b3',
+  compact:'de8e4ca60e98b528252c9ff1cd910c2a1d34e0e3b167d8468b8229d81baf06de',
+  schedule:'ea8f46bd2c17cd481914c0f736d538c7e3737ef791e9cdd74c781b78467732d0',
+  proof:'bd6fe63a5e5f313886630adf20d3f40ab9340b17d77a39e3915e54aad7d167e5',
+  selective:'570a359dcab6c775cc51a18e6a6aee1d89b9061f8d554443ff730406da71cf38'
+};
 const root=process.argv[2];
-assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion','--grid','--bounds','--flow'].includes(process.argv[3]));
-const stamps=({'--flow':flow,'--bounds':bounds,'--grid':grids,'--fusion':combined,'--tiles':second})[process.argv[3]]??first;
+assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion','--grid','--bounds','--flow','--atlas'].includes(process.argv[3]));
+const stamps=({'--atlas':atlas,'--flow':flow,'--bounds':bounds,'--grid':grids,'--fusion':combined,'--tiles':second})[process.argv[3]]??first;
 const plan='d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b';
 function read(name,expected) {
   const data=JSON.parse(readFileSync(join(root,name+'.json')));
   assert.equal(data.plan,plan);
   assert.deepEqual(data.pipelines,expected);
+  if (stamps === atlas) {
+    const active = [atlas.cached,atlas.direct,atlas.uniform,atlas.compact].includes(expected.at(-1));
+    const comparison = expected.length === 2;
+    // The 0.5 s bucket uses the Float32 seconds uniform after wind,
+    // not the unscaled clock. The light-only edit reuses the same field.
+    assert.equal(data.uses,active ? (comparison ? 11 : 124) : 0);
+    assert.equal(data.builds,active ? (comparison ? 8 : 10) : 0);
+  }
   return data;
 }
 const byte=x=>Number.isInteger(x)&&x>=0&&x<256;

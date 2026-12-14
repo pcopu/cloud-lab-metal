@@ -127,3 +127,66 @@ export function occupied(once) {
   ].join('\n'));
   diagnosticCompile(once);
 }
+
+// Bind a separate invariant atlas to each study renderer. The direct
+// control must not pay for its dispatch or allocation.
+export function atlas(once) {
+  once('final class EnvelopePrograms {',[
+    'final class EnvelopePrograms {',
+    '    let atlas: PackedAtlas?',
+    '    var phase: PackedAtlasCode.Key?'
+  ].join('\n'));
+  once('        support = try pipe("envelopeSupport")',[
+    '        atlas = AtlasStudy.usesAtlas(ScreenLog.mode) ? try PackedAtlas(lib) : nil',
+    '        support = try pipe("envelopeSupport")'
+  ].join('\n'));
+  const after='        let render = try encoder(command,target)\n        render.label = "Trace + construction"';
+  once(after,[
+    '        if ranges != nil, let bins = programs.envelope?.bins, let atlas = bins.atlas {',
+    '            let key = PackedAtlasCode.Key(args)',
+    '            if frame.fieldDirty || !envelopeCurrent || key != bins.phase {',
+    '                try atlas.encode(command,args:args,noise:cells,prefix:bins.table,key:key)',
+    '                ScreenLog.builds += 1',
+    '            }',
+    '            ScreenLog.uses += 1',
+    '        }',
+    after
+  ].join('\n'));
+  const slot='            render.setFragmentBuffer(ranges,offset:0,index:1)';
+  once(slot,[slot,
+    '            if let atlas = envelope.bins.atlas { render.setFragmentBuffer(atlas.buffer,offset:0,index:2) }'
+  ].join('\n'));
+  const publish='        usedEnvelope = accelerated';
+  once(publish,[
+    '        if let bins = programs.envelope?.bins, bins.atlas != nil {',
+    '            bins.phase = accelerated ? PackedAtlasCode.Key(args) : nil',
+    '        }',
+    publish
+  ].join('\n'));
+  once('    static var pipelines: [String] = []',[
+    '    static var pipelines: [String] = []',
+    '    static var builds=0, uses=0'
+  ].join('\n'));
+  const report='        result["selected"] = ScreenLog.draws';
+  once(report,[report,
+    '        result["builds"] = ScreenLog.builds',
+    '        result["uses"] = ScreenLog.uses'
+  ].join('\n'));
+  once('"selected":ScreenLog.draws,"pipelines":ScreenLog.pipelines',
+       '"selected":ScreenLog.draws,"pipelines":ScreenLog.pipelines,"builds":ScreenLog.builds,"uses":ScreenLog.uses');
+  const slotTexture='    let bounded, mirrored: MTLSamplerState';
+  once(slotTexture,slotTexture+'\n    let proof: MTLTexture?');
+  const initialize='        field = try kernel("bakeField")';
+  once(initialize,[
+    '        if ["proof","selective"].contains(ScreenLog.mode) {',
+    '            guard let image=BoundaryProof.prepare(noise,device:device) else { Probe.fail("Missing proof table.") }',
+    '            proof = image',
+    '        } else { proof = nil }',
+    initialize
+  ].join('\n'));
+  const bind='            render.setFragmentBuffer(ranges,offset:0,index:1)';
+  once(bind,[bind,
+    '            if let proof = programs.proof { render.setFragmentTexture(proof,index:BoundaryProof.textureIndex) }'
+  ].join('\n'));
+  diagnosticCompile(once);
+}

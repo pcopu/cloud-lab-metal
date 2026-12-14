@@ -421,3 +421,24 @@ found small channel differences in five of the six alternatives.
 The largest RGB difference was one code value. Alpha was unchanged.
 These are rejected experiments, not part of the library.
 Executable SHA-256: `2cbc02989e299622c11631563cfa33e43f16a003bd532986acef6e9b5e09d92b`.
+
+## Occupied-box production run at 0e5c922
+
+The current implementation clips the cone to a six-integer occupied box
+on eligible draws. It checks the noise bytes before using narrower
+second-read extrema. The dispatch/fallback fingerprint was unchanged:
+145 accelerated draws and 48 fallbacks. Against single-step Metal, all
+125,515,131 final pixels and all 125,515,131 history pixels matched.
+The separate 11-frame comparison was also exact, as were timed witnesses.
+
+| Method | Order | WebKit FPS | Single-step FPS | Engine FPS | Engine / WebKit |
+|---|---|---:|---:|---:|---:|
+| Serial | Forward | 53.71 | 60.51 | 87.71 | 1.633× |
+| Serial | Reverse | 53.63 | 60.50 | 88.96 | 1.659× |
+| Batch | Forward | 55.02 | 61.94 | 91.70 | 1.667× |
+| Batch | Reverse | 54.91 | 61.90 | 92.33 | 1.682× |
+
+Serial Metal p50/p95/p99 was 11.79/13.87/14.26 ms forward and
+11.48/13.88/14.31 ms reverse. WebKit was 18/22/23 ms in both orders.
+Neither method reached 2×. These are not visible presentation rates.
+Executable SHA-256: `0a6b3d479491053aba4d38e0ea28f1732a5d78b58db1a87690f91e06109b53a9`.

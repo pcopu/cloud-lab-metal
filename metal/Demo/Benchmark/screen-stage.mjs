@@ -1,7 +1,7 @@
 // Candidate screening only: keep original timing, readback and eligibility.
 // No active study code or unused pipelines are compiled into the demo.
 import { reuse } from './share-stage.mjs';
-import { tiles,grid,occupied } from './tile-stage.mjs';
+import { tiles,grid,occupied,atlas } from './tile-stage.mjs';
 
 export function screen(read, engine, save, mode) {
   let code=engine+'\n'+read('CloudLabMetal/TraceEnvelope.swift')+'\n'+
@@ -10,8 +10,9 @@ export function screen(read, engine, save, mode) {
     if(code.split(from).length!==2) throw Error('Study source changed: '+from);
     code=code.replace(from,()=>to);
   }
-  once('let code = TraceEnvelope.source(flight,digest:digest),',
-       'let envelope = TraceEnvelope.source(flight,digest:digest),\n              let code = ScreenLog.compileInput(envelope),');
+  const baseline = mode === '--atlas' ? 'SaturatedEnvelope' : 'TraceEnvelope';
+  once('let code = '+baseline+'.source(flight,digest:digest),',
+       'let envelope = '+baseline+'.source(flight,digest:digest),\n              let code = ScreenLog.compileInput(envelope),');
   once('        usedEnvelope = accelerated',[
     '        guard accelerated else { Probe.fail("Unexpected fallback during study.") }',
     '        ScreenLog.draws += 1',
@@ -63,6 +64,17 @@ export function screen(read, engine, save, mode) {
       .replaceAll('MarchStudy.adjusted','FlowStudy.adjusted');
     const cells = reuse(read,once);
     code+='\n'+cells+'\n'+read('Demo/Benchmark/FlowStudy.swift');
+  }
+  if(mode === '--atlas') {
+    code = code.replaceAll('MarchStudy.stamps','AtlasStudy.stamps')
+      .replaceAll('MarchStudy.adjusted','AtlasStudy.adjusted');
+    once('guard Probe.digest(Data(s.utf8)) == TraceEnvelope.output,',
+         'guard Probe.digest(Data(s.utf8)) == SaturatedEnvelope.output,');
+    atlas(once);
+    const cells = reuse(read,once);
+    code+='\n'+cells;
+    for (const file of ['PackedAtlas','BoundaryProof','AtlasStudy'])
+      code+='\n'+read('Demo/Benchmark/'+file+'.swift');
   }
   save('Timing.swift',code);
   save('Web.js',read('Demo/Benchmark/Web.js'));
