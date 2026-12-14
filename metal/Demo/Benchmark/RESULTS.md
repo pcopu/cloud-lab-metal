@@ -965,3 +965,43 @@ isolated forecast, a display refresh rate or a fixed-flight speedup.
 
 Plan SHA-256: `41f6b12b5733310febcf91ee4f53b8883bcab391356a2d8dae33594e90b9f57a`.
 Screen executable SHA-256: `3471f9140802876ba8d09339cc1166e6ba83796bd8822e059c5eb4eff48171a4`.
+
+## Expanded moving volumes on M2
+
+The [moving-volume audit](README.md#extended-moving-coverage-image-audit-then-metal-timing)
+ran on the same Apple M2 with one executable. Base retains the existing
+inside-Cumulus acceleration. Front adds a conservative interval for
+eligible moving views of the six non-repeating families, including views
+from outside the volume. Flight, light, noise and pixel resolution are
+unchanged. This measures **Metal against Metal**, not the fixed Sun test
+against WebGL or actual display refresh.
+
+All 352 full final images **and** all 352 continuation histories matched
+byte for byte (226,989,296 pixels per buffer). Arguments, cache counts,
+and history indices matched. Both paths used the original acceleration
+on 12 draws. The new path added 198 eligible draws (157,144,890 pixels);
+142 retained fallback. Each arm also reproduced all 24 full-size views
+shared with the earlier screen.
+
+The two serial orders used 224 poses each. Exclude four startup draws
+per family and score the other 192 at 1283 × 779. P95 and p99 below are
+whole-frame wall times; cold is the mean of the eight first draws.
+
+| Order | Path | Overall FPS | Six families FPS | Mirrored FPS | p95 / p99 ms | >33⅓ ms | Cold ms |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 1 | Base | 35.50 | 36.32 | 33.24 | 38.34 / 38.79 | 14 | 45.20 |
+| 1 | Front | 43.16 | 50.68 | 29.87 | 35.67 / 36.57 | 38 | 35.18 |
+| 2 | Front | 40.54 | 47.71 | 27.94 | 38.13 / 39.63 | 54 | 37.50 |
+| 2 | Base | 28.86 | 29.23 | 27.80 | 50.33 / 51.37 | 143 | 48.79 |
+
+All six eligible families improved in both orders. Overall throughput
+rose 21.6% and 40.5%, respectively. The two unchanged mirror paths
+varied by −10.1% and +0.5%. They accounted for 26 of the 38 slow draws
+in the first Front run. The number of slow draws on the **132 newly
+enabled scored views** fell from 14 to 12 and from 106 to 12. The
+machine's rate varied considerably even on the same control. These
+results do not promise a fixed gain, 60 Hz delivery, or fewer slow
+frames in every run. All 224 RGB probes matched across all four runs.
+
+Study source: `e6cf914`. Executable SHA-256:
+`d1ccb3eb45741fe6dc4ef35220e4a081ef2e6ada3c56877722da63d8c08f708a`.

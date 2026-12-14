@@ -10,7 +10,7 @@ private enum EngineSweep {
         let expected: Bool?
     }
 
-    static func draws() -> [Draw] {
+    static func draws(moving: Bool = false) -> [Draw] {
         let plan = Probe.plan
         let full = SIMD2(plan.width,plan.height)
         let small = SIMD2(199,117)
@@ -50,7 +50,7 @@ private enum EngineSweep {
         add("large-time",s,false,time:1001 / s.wind)
         var eye = start.camera
         eye.position.z = -5.8
-        add("at-wall",s,false,view:eye)
+        add("at-wall",s,moving,view:eye)
         eye.position.z = -5.78
         eye.roll = -1.35
         s.lift = -1
@@ -68,7 +68,8 @@ private enum EngineSweep {
         }
         for id in clouds.keys.sorted() {
             s.cloud = id
-            add("family-"+id,s,id==start.scene.cloud)
+            let eligible = moving ? !["stratocumulus","sea"].contains(id) : id == start.scene.cloud
+            add("family-"+id,s,eligible)
         }
         for id in experiences.keys.sorted() {
             let state = recipe(id)
@@ -98,7 +99,7 @@ private enum EngineSweep {
         return answer
     }
 
-    static func run(_ device: MTLDevice) throws {
+    static func run(_ device: MTLDevice, moving: String? = nil) throws {
         let control = try createCloudRenderer(device:device)
         Probe.specializing = true
         let engine = try createCloudRenderer(device:device)
@@ -109,7 +110,7 @@ private enum EngineSweep {
         var images: [MTLTexture] = []
         var rows: [[String:Any]] = []
         var previous = SIMD2<Int>.zero
-        for item in draws() {
+        for item in draws(moving:moving != nil) {
             try autoreleasepool {
                 if previous != item.size {
                     images = try [original,current].map {
@@ -145,8 +146,9 @@ private enum EngineSweep {
                 rows.append(row)
             }
         }
-        let report: [String:Any] = ["plan":Probe.digest(try Probe.encode()),"device":device.name,
+        var report: [String:Any] = ["plan":Probe.digest(try Probe.encode()),"device":device.name,
             "pipelines":FlightTrial.pipelines,"records":rows]
+        if let moving { report["moving"] = moving }
         let data = try JSONSerialization.data(withJSONObject:report,options:[.sortedKeys])
         try FileHandle.standardOutput.write(contentsOf:data)
     }

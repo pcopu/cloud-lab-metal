@@ -103,13 +103,16 @@ extension Resources {
                        _ sampler: MTLSamplerState, _ images: [MTLTexture], _ lobes: MTLBuffer) throws -> Bool {
         let target = images[frame.writeIndex]
         // A bounded draw can follow a field edit made during a diagnostic,
-        // still, or out-of-box view. Never use an earlier field's prefix.
+        // still, or unbounded view. Never reuse an earlier field's prefix.
+        let base = FlightTrace.matches(args)
+        let pipeline = base ? programs.envelope?.trace : programs.otherFlight
         let ranges = try? programs.envelope?.bins.encode(on:command,args:args,field:field,cells:cells,
-                                                        rebuild:frame.fieldDirty || !envelopeCurrent)
+                                                        rebuild:frame.fieldDirty || !envelopeCurrent,
+                                                        expand:pipeline != nil)
         let render = try encoder(command,target)
         render.label = "Trace + construction"
-        if let ranges, let envelope = programs.envelope {
-            render.setRenderPipelineState(envelope.trace)
+        if let ranges, let pipeline {
+            render.setRenderPipelineState(pipeline)
             render.setFragmentBuffer(ranges,offset:0,index:1)
         } else {
             render.setRenderPipelineState(programs.tracePipeline(args))

@@ -8,7 +8,13 @@ import { boost } from './boost-stamps.mjs';
 
 const input=JSON.parse(readFileSync(process.argv[2]));
 const plan='d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b';
-const expected='abfdb3d701b00c80b59343fed1b7d51e0012fbd1467cb0867e53282e1bee1eac';
+const moving = Object.hasOwn(input,'moving');
+if (moving) {
+  assert.equal(process.argv.length,3);
+  assert.equal(input.moving,'247c4e2ace78df7c01c7c8c0222eb732903c3a4e84471263cb9a074b1dfd60fc');
+}
+const expected = moving ? '018388fffd89d91a68b62454be7fdee6b1c654afc577caee0c569342482fb3c0'
+  : 'abfdb3d701b00c80b59343fed1b7d51e0012fbd1467cb0867e53282e1bee1eac';
 assert.equal(input.plan,plan);
 const audit=process.argv[3]==='--study';
 const arm=process.argv[4];
@@ -32,7 +38,7 @@ const states=input.records.map(({active,caches,current,height,name,width})=>
 assert.equal(createHash('sha256').update(JSON.stringify(states)).digest('hex'),expected,
              'Unexpected eligibility, cache state, order or dimensions');
 const active=states.filter(x=>x.active).length;
-const summary={device:input.device,frames:states.length,active,fallback:states.length-active,
+const summary={device:input.device,moving,frames:states.length,active,fallback:states.length-active,
                pixelsPerBuffer:states.reduce((n,r)=>n+r.width*r.height,0)};
 for (const key of ['final','history']) {
   const result={changed:0,max:[0,0,0,0],frames:[]};

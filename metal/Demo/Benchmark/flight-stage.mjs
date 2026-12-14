@@ -46,7 +46,7 @@ export function flightTrial(read, engine, save, candidate) {
       throw Error('Envelope refinement instrumentation drifted');
     }
     sources[0] = sources[0].replace(fallback,fallback.replace('return ranges',
-      'Probe.fail("Missing time-local envelope refinement.")')).replace(endpoints,
+      'if primary != nil { Probe.fail("Missing time-local envelope refinement.") }\n        return ranges')).replace(endpoints,
       endpoints+'\n        _ = LocalRayFilter.validatedSteps').replace(
       'private final class LocalRayFilter {', [
       'private final class LocalRayFilter {',

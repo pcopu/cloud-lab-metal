@@ -11,6 +11,10 @@ export function observeEngine(once) {
     '        guard flightTrace != nil, enable == (envelope != nil) else { Probe.fail("Missing requested engine pipeline.") }',
     '        FlightTrial.pipelines.append(enable ? SaturatedEnvelope.output : TraceEnvelope.input)'
   ].join('\n'));
+  once('        } else { otherFlight = nil }',[
+    '        } else { otherFlight = nil }',
+    '        guard enable == (otherFlight != nil) else { Probe.fail("Moving pipeline unavailable.") }'
+  ].join('\n'));
   once('        usedEnvelope = accelerated',[
     '        usedEnvelope = accelerated',
     '        if Probe.variant != "regress" {',
@@ -20,5 +24,5 @@ export function observeEngine(once) {
     '        }'
   ].join('\n'));
   once('case "pixels": try Probe.compare(device)',
-       'case "pixels": try Probe.compare(device)\n                case "regress": try EngineSweep.run(device)');
+       'case "pixels": try Probe.compare(device)\n                case "regress": try EngineSweep.run(device,moving:MovingEnvelope.output)');
 }

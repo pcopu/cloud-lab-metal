@@ -12,14 +12,7 @@ const read = file => readFileSync(join(checkout,'metal',file),'utf8');
 const parts = ['CloudLabMetal/Scene','CloudLabMetal/Scaffold','CloudLabMetal/Frame',
   'CloudLabMetal/Device','CloudLabMetal/Rendering','CloudLabMetal/Readback',
   'CloudLabMetal/TraceEnvelope','Flight/Camera','Flight/Passage','Flight/RenderPassage'];
-// This study is deliberately outside the shipping package. Attach its
-// optional projection only to the isolated, one-file measurement executable.
-function part(name) {
-  const contents = read(name+'.swift');
-  if (name !== 'CloudLabMetal/TraceEnvelope') return contents;
-  return contents.trimEnd()+'\n\n'+read(here+'MovingEnvelope.swift');
-}
-let swift = parts.map(name => part(name).replace(/^import CloudLabMetal[ \t]*$/gm,'')).join('\n');
+let swift = parts.map(name => read(name+'.swift').replace(/^import CloudLabMetal[ \t]*$/gm,'')).join('\n');
 
 function once(from,to) {
   assert.equal(swift.split(from).length,2,'Source changed: '+from);
@@ -31,46 +24,6 @@ function section(text,left,right) {
   assert(i>=0 && j>i,'Source changed: '+left);
   return text.slice(i,j);
 }
-once(`    let envelope: EmptyRange?`,
-     `    let envelope: EmptyRange?
-    let otherFlight: MTLRenderPipelineState?`);
-once(`        points = try Self.render(lib,"pointFragment",points:true)`,
-     `        if envelope != nil,
-           let code = MovingEnvelope.source(source,digest:{ input in
-               SHA256.hash(data:input).map { String(format:"%02x",$0) }.joined()
-           }),
-           let shared = try? device.makeLibrary(source:code,options:options) {
-            otherFlight = try? Self.render(shared,"traceFrame")
-        } else { otherFlight = nil }
-        points = try Self.render(lib,"pointFragment",points:true)`);
-once(`        // still, or out-of-box view. Never use an earlier field's prefix.`,
-     `        // still, or unbounded view. Never reuse an earlier field's prefix.
-        let base = FlightTrace.matches(args)
-        let pipeline = base ? programs.envelope?.trace : programs.otherFlight`);
-once(`                                                        rebuild:frame.fieldDirty || !envelopeCurrent)`,
-     `                                                        rebuild:frame.fieldDirty || !envelopeCurrent,
-                                                        expand:pipeline != nil)`);
-once(`        if let ranges, let envelope = programs.envelope {
-            render.setRenderPipelineState(envelope.trace)`,
-     `        if let ranges, let pipeline {
-            render.setRenderPipelineState(pipeline)`);
-once(`guard digest == input,
-              let frame = flight.range`,
-     `guard digest == input || digest == FlightTrace.pin,
-              let frame = flight.range`);
-once(`    private static func peel(`,
-     `    static func peel(`);
-once(`    // An inside-box ray starts at zero. For nonnegative t the step is`,
-     `    // Ray entry is clamped to zero. For nonnegative t the step is`);
-once(`cells: MTLTexture, rebuild: Bool) throws -> MTLBuffer? {
-        guard var pad = TraceEnvelope.padding(args) else { return nil }`,
-     `cells: MTLTexture, rebuild: Bool, expand: Bool) throws -> MTLBuffer? {
-        let primary = TraceEnvelope.padding(args)
-        guard var pad = primary ?? (expand ? MovingEnvelope.padding(args) : nil) else { return nil }`);
-once(`        if let filter, let refined = try? filter.encode`,
-     `        // This optional second pass uses t=0 and the Cumulus parameters.
-        // The broad interval is independent of both and works from outside.
-        if primary != nil, let filter, let refined = try? filter.encode`);
 const helper = reuse(read,once);
 once('        if envelope != nil,','        if Probe.expanded, envelope != nil,');
 once('expand:pipeline != nil)','expand:Probe.expanded && pipeline != nil)');
@@ -99,7 +52,6 @@ once('    // INSERT_SERIAL',serial+[
   '    }'
 ].join('\n'));
 assert(!swift.includes('WebKit') && !swift.includes('import AppKit'));
-// Fail before writing if the closed control or candidate was changed.
 assert.equal(digest(swift),'cdb4722535ba6858cd2839904438248a806df8dd7989010b0270832e1c2a12dc');
 mkdirSync(target,{recursive:true});
 const manifest = [];

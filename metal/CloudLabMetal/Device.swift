@@ -25,6 +25,7 @@ final class Programs {
     private let flightTrace: MTLRenderPipelineState?
     typealias EmptyRange = (trace: MTLRenderPipelineState, bins: EnvelopePrograms)
     let envelope: EmptyRange?
+    let otherFlight: MTLRenderPipelineState?
     let bounded, mirrored: MTLSamplerState
     private let library: MTLLibrary
     private var blueFirst: MTLRenderPipelineState?
@@ -71,6 +72,13 @@ final class Programs {
             SHA256.hash(data:noise).map { String(format:"%02x",$0) }.joined() ==
             "1f62e8a3113dd96e9e565e914339633fea536b6f9561971172fab699b1928daf"
         envelope = !supported || flightTrace == nil ? nil : Self.makeEnvelope(source,device,options)
+        if envelope != nil,
+           let code = MovingEnvelope.source(source,digest:{ input in
+               SHA256.hash(data:input).map { String(format:"%02x",$0) }.joined()
+           }),
+           let shared = try? device.makeLibrary(source:code,options:options) {
+            otherFlight = try? Self.render(shared,"traceFrame")
+        } else { otherFlight = nil }
         points = try Self.render(lib,"pointFragment",points:true)
         lens = try Self.render(lib,"finishFrame")
         probe = try Self.render(lib,"sampleProfile")

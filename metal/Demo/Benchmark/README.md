@@ -266,7 +266,8 @@ flight frames plus 69 mixed draws. It covers mode changes, seed and
 lighting edits, eligibility boundaries, history resets and blends, a
 field rebuilt on the fallback path, resizes, cloud families and all six
 routes. The reader requires an independent 193-draw dispatch/cache
-fingerprint (145 accelerated draws and 48 fallbacks). Status 2 reports
+fingerprint (152 accelerated draws and 41 fallbacks in the extended engine;
+145 and 48 in the previous inside-Cumulus version). Status 2 reports
 pixel differences; a missing pipeline or unexpected dispatch is a failed
 run, not a speed score. The live flight harness measures the actual current
 demo separately and records how often it chose the envelope pipeline.
@@ -882,7 +883,8 @@ an individual digest is not evidence that two binaries were identical.
 
 ## Extended moving coverage: image audit, then Metal timing
 
-The extension lives only in this benchmark. It is not a shipping default.
+The extension is enabled for eligible views. This audit switches it off
+only in the control process and rejects an unexpected fallback.
 This check is **not** a browser comparison or a replacement for the
 124-position Sun gate. It compares the normal inside-Cumulus acceleration
 against the same renderer with an additional conservative ray interval.
