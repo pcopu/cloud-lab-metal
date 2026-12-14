@@ -83,6 +83,14 @@ const signal = {
   singletrim:'0a1a0337f9a195256fa4d9dc2d0486d2d75c8da2967b6e053ea700fd327151c3'
 };
 import { boost } from './boost-stamps.mjs';
+const voxels = {
+  base:'9da3507e1505ad297100cdf4f280deaa20a15c296c8b2f9db7f6e70825e2c89c',
+  inner:'0635e928153b47391db63a1ae896fd436dee5ffa5b2cdab7c85e9f73fe25936f',
+  native:'49e906f822a9435b75e6f148363028235784eefc2081b6f3a3e89958c75c29e7',
+  joined:'8befcb10e38b05a51d0e5bd429e1f572d10e3da48f118bc7be349c1a63a25285',
+  single:'c005a1b9a866ff727b78331565ac8710752d5501abd6b3173e3c6bfe6be608d0',
+  detail:'03f94cb355f00beb074cb3cae1bcc75117d443689c1810e305a9a4cde74f960b'
+};
 const tiers = {
   base:'9da3507e1505ad297100cdf4f280deaa20a15c296c8b2f9db7f6e70825e2c89c',
   light:'6ed8ab198193a4e97720c5b4ca3cd60ebcbd71d72d586eb09856c13d87cb9658',
@@ -90,8 +98,8 @@ const tiers = {
   both:'1da47c35bedc1e1e577494c4bf5ff562bb0c8ab64e4cf3ec9cc10960d87b9626'
 };
 const root=process.argv[2];
-assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase','--signal','--boost','--tiers'].includes(process.argv[3]));
-const stamps=({'--tiers':tiers,'--boost':boost,'--signal':signal,'--phase':phase,'--atlas':atlas,'--flow':flow,'--bounds':bounds,'--grid':grids,'--fusion':combined,'--tiles':second})[process.argv[3]]??first;
+assert(process.argv.length===3 || process.argv.length===4&&['--tiles','--fusion','--grid','--bounds','--flow','--atlas','--phase','--signal','--boost','--tiers','--voxels'].includes(process.argv[3]));
+const stamps=({'--voxels':voxels,'--tiers':tiers,'--boost':boost,'--signal':signal,'--phase':phase,'--atlas':atlas,'--flow':flow,'--bounds':bounds,'--grid':grids,'--fusion':combined,'--tiles':second})[process.argv[3]]??first;
 const plan='d52aec95c8cbfa9a79a0c30b52d1bebfe869907400dd9fb824611239950ad06b';
 function read(name,expected) {
   const data=JSON.parse(readFileSync(join(root,name+'.json')));
@@ -105,6 +113,14 @@ function read(name,expected) {
     assert.equal(data.endpoints,active ? (single ?
       '927b26a80eedcfaf3e89af0cfc294ff18d7a0b3140a2c46dc18071a2cbd3db7d' :
       '1065c22709b7b617e035baeb943976086e8e05e89f187a2f92e574adfb77f403') : '');
+  }
+  if (stamps === voxels) {
+    assert.deepEqual(data.tableBytes,expected.map(x=>4*(6+(
+      [voxels.native,voxels.joined,voxels.detail].includes(x)?161*113*161:81*57*81
+    ))));
+    assert.deepEqual(data.endpoints,expected.map(x=>[voxels.single,voxels.detail].includes(x)
+      ? '927b26a80eedcfaf3e89af0cfc294ff18d7a0b3140a2c46dc18071a2cbd3db7d'
+      : '1065c22709b7b617e035baeb943976086e8e05e89f187a2f92e574adfb77f403'));
   }
   if (stamps === tiers) {
     const selected = expected.at(-1);

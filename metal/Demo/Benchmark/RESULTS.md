@@ -585,3 +585,23 @@ Its interior segment was the slowest: 75.45 / 75.51 FPS. With a separate
 drain per 36-frame group instead of per frame, Entry reached 95.00 /
 95.16 FPS versus WebKit 55.47 / 54.44. Neither measures window refresh.
 Executable SHA-256: `4092944185d5ca0854d4a633677d9b0b1bdba699bacf055c4d40f1f3734fbb58`.
+
+## Selective R8 residency, not promoted
+
+Apple M2, source `42020b8`, same 124-pose plan and two orders. No change
+to the original mip chains. Each candidate matched Entry on all 10,994,027
+compared pixels and every timed witness. Metal built exactly three field
+copies and/or four light copies in each timing run, as requested.
+
+| 108 scored frames, FPS | Forward | Reverse |
+| --- | ---: | ---: |
+| WebKit | 53.92 | 54.03 |
+| Entry | 91.50 | 90.75 |
+| Light R | 91.80 | 91.60 |
+| Density R | 91.07 | 91.42 |
+| Both | 91.75 | 91.76 |
+
+Every result is within 1.2% of its same-order control. That does not
+justify adding a copy on each cold generation and up to 3,530,752
+resident bytes. The demo keeps the packed fields.
+Executable SHA-256: `68780c306609c9cb75433255941ed06ef7e6a24c813d9e30b7153e9ac5695cf0`.

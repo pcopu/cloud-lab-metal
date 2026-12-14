@@ -624,3 +624,35 @@ from the repository. The report requires exactly three density and four
 lighting refreshes when enabled and a binding per candidate draw. The
 inactive and WebKit controls must report zero of each. Only compare
 timing after checking the pixel results. This study is not in the demo.
+
+## Conservative occupancy and inner-wall study
+
+`node metal/Demo/Benchmark/stage.mjs .parity/sample2 --voxels` pins
+the Entry renderer from `715c313`. Assemble like the other study arms,
+then run the following in that directory. Read the results from the
+repository with `node metal/Demo/Benchmark/screen-report.mjs .parity/sample2 --voxels`.
+
+```sh
+for a in inner native joined single detail; do
+  ./Timing pixels "$a" >"pixels-$a.json" || exit 1
+done
+n=0
+for a in web base inner native joined single detail detail single joined native inner base web; do
+  n=$((n+1))
+  ./Timing "$a" >"$n-$a.json" || exit 1
+done
+```
+
+* **inner** keeps the original trajectory. If the whole sampled segment
+  stays inside the zero-weight wall region for every active lane, it
+  bypasses only the final identity blend in advection.
+* **native** builds the integral count grid at one voxel per bin instead
+  of 2×2×2. It never changes density or light texture sizes or samples.
+  **joined** combines both controls.
+* **single** and **detail** start from inner and joined respectively.
+  Thirty-two conservative queries cover sixteen single steps at each
+  end. The unexamined middle and any tail past the bound table survive.
+  Marching itself still uses the original recurrence.
+
+The report checks every shader digest, allocated prefix size, endpoint
+table and selected draw. These are standalone trials, not demo defaults.
