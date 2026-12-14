@@ -8,7 +8,7 @@ import { checkout, digest } from '../../tools/pin.mjs';
 
 const target = process.argv[2] ?? '.parity/timing';
 const flags = process.argv.slice(3);
-if (flags.length>1 || flags.some(arg=>!['--display','--stages','--flight','--envelope','--near','--engine','--screen','--tiles','--fusion','--grid'].includes(arg))) throw Error('Choose at most one timing mode');
+if (flags.length>1 || flags.some(arg=>!['--display','--stages','--flight','--envelope','--near','--engine','--screen','--tiles','--fusion','--grid','--bounds'].includes(arg))) throw Error('Choose at most one timing mode');
 mkdirSync(target,{recursive:true});
 const output = [];
 function save(name,data) {
@@ -36,7 +36,7 @@ function once(text,pattern,patch) {
 // not a newer production shader silently substituted into the baseline.
 function control(name) {
   if(flags.includes('--engine')) return read(name+'.swift');
-  return at(flags.some(f=>['--screen','--tiles','--fusion','--grid'].includes(f)) ? boundsPin : singlePin,name+'.swift');
+  return at(flags.some(f=>['--screen','--tiles','--fusion','--grid','--bounds'].includes(f)) ? boundsPin : singlePin,name+'.swift');
 }
 const engine = parts.map(name=>control(name).replace(/^import CloudLabMetal[ \t]*$/gm,'')).join('\n');
 // Reuse the shipped shape builder only for the installed-app comparison.
@@ -71,7 +71,7 @@ const trial = {'--flight':'pair','--envelope':'envelope','--near':'near','--engi
 if (trial) {
   const { flightTrial } = await import('./flight-stage.mjs');
   flightTrial(read,paired,save,trial);
-} else if (['--screen','--tiles','--fusion','--grid'].includes(flags[0])) {
+} else if (['--screen','--tiles','--fusion','--grid','--bounds'].includes(flags[0])) {
   const { screen } = await import('./screen-stage.mjs');
   screen(read,paired,save,flags[0]);
 } else if (flags.includes('--display')) {
@@ -86,5 +86,10 @@ if (trial) {
   save('Timing.swift',timing);
   save('Web.js',read('Demo/Benchmark/Web.js'));
 }
-save('assemble.sh',read('Demo/Benchmark/assemble.sh'));
+let assembly = read('Demo/Benchmark/assemble.sh');
+if(flags.includes('--bounds')) {
+  const { sharedAssembly } = await import('./share-stage.mjs');
+  assembly = sharedAssembly(assembly);
+}
+save('assemble.sh',assembly);
 writeFileSync(join(target,'SHA256SUMS'),output.join('\n')+'\n',{flag:'wx'});

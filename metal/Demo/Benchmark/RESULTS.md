@@ -358,3 +358,25 @@ values by one level in frame 52. No alpha changed. The biggest
 repeatable gain was roughly 1% over production; none reached 2× WebKit.
 These numbers alone do not justify replacing the production renderer.
 Executable SHA-256: `092fd7a5dc5cedde716fb42815abf8837b0f22e33e3b7d8ede300c6d421aab58`.
+
+## Compute grid study at be502c0
+
+Each kernel used the same full ray body at the same pixel centers and
+wrote the original RGBA8 history target before the same mip and lens
+operations. Every arm matched all 10,994,027 comparison pixels and
+the timing witnesses. Compute was **slower** than raster for this case.
+
+| Arm | Forward FPS | Reverse FPS |
+|---|---:|---:|
+| WebKit | 53.92 | 53.78 |
+| Current raster | 85.56 | 85.48 |
+| 32×2 | 67.04 | 66.41 |
+| 8×4 | 79.97 | 79.76 |
+| 8×8 | 82.68 | 82.94 |
+| 4×16 | 80.70 | 81.36 |
+| 16×16 | 80.17 | 80.39 |
+| 16×16, interleaved bits | 84.73 | 84.69 |
+
+The best compute layout trailed the current renderer by roughly 1%
+in both orders. It remains a benchmark-only path, not a default.
+Executable SHA-256: `169a862259b6e131d4afaa61d22551fe22807ac1cb7fc4eb25c2e54ac0fdadc3`.

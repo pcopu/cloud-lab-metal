@@ -98,3 +98,32 @@ export function grid(once) {
   ].join('\n'));
   diagnosticCompile(once);
 }
+
+// Only experimental clip variants allocate the six additional table words.
+export function occupied(once) {
+  once('final class EnvelopePrograms {',[
+    'final class EnvelopePrograms {',
+    '    private let supportBox: MTLComputePipelineState?'
+  ].join('\n'));
+  once('        x = try pipe("envelopeX")',[
+    '        let support = ScreenLog.mode != "base"',
+    '        supportBox = support ? try pipe("envelopeSupport") : nil',
+    '        x = try pipe("envelopeX")'
+  ].join('\n'));
+  once('lib.device.makeBuffer(length:81*57*81*4,',
+       'lib.device.makeBuffer(length:(support ? SupportEnvelope.elements : 81*57*81)*4,');
+  const end='        }\n        let size = args[Slot.resolution.rawValue]';
+  once(end,[
+    '            if let supportBox {',
+    '                let c = try required(command.makeComputeCommandEncoder(),"occupied field box")',
+    '                c.label = "Envelope: one occupied box"',
+    '                c.setComputePipelineState(supportBox)',
+    '                c.setBuffer(table,offset:0,index:1)',
+    '                c.dispatchThreadgroups(MTLSize(width:1,height:1,depth:1),',
+    '                                       threadsPerThreadgroup:MTLSize(width:8,height:1,depth:1))',
+    '                c.endEncoding()',
+    '            }',
+    end
+  ].join('\n'));
+  diagnosticCompile(once);
+}

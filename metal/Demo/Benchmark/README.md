@@ -381,3 +381,33 @@ plan neither dimension is a multiple of any tested group size. This is
 not an alternative resolution or an approximation. Different shader
 stages may round differently; verify all selected images before evaluating
 a timing and record each probe separately.
+
+## Occupied-box study
+
+Repeat the isolated comparison with `--bounds` at stage and report time:
+
+```text
+image checks: clip threshold footprint both joined
+timing order: web base clip threshold footprint both joined joined both footprint threshold clip base web
+```
+
+All candidate arms search the quantized field's integer prefix table for
+six occupied extents when the field is rebuilt. Each tile clips its cone
+to that box and divides the resulting interval into the original 32
+conservative slabs. The base remains the production saturation path.
+
+- `clip` measures that change alone.
+- `threshold` additionally uses the gated erosion cutoff, retaining field
+  levels 83/255 and up. A single value of 82/255 cannot reach the 0.32305
+  minimum, and trilinear interpolation is a convex combination.
+- `footprint` instead narrows only each slab's filtering radius to half a
+  texel, never shrinking the outer clipping box.
+- `both` combines these two. `joined` also uses the pinned noise extrema.
+
+For this screen, if disk space is tight, `bash assemble.sh ../local-oracle
+"$PWD/cache" --share-noise` reads the original 3,538,944-byte noise file
+in place. The oracle must be a real, immediate sibling with an ASCII
+letter, number, underscore or hyphen name (1–64 characters). Both setup
+and the program validate all shared bytes. Symlinks, a mismatched digest,
+or a missing fixture stop the build or replay, without a fallback. Without
+the opt-in argument the timing adapter keeps its own local copy.

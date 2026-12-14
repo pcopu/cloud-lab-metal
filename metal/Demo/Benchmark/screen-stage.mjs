@@ -1,6 +1,7 @@
 // Candidate screening only: keep original timing, readback and eligibility.
 // No active study code or unused pipelines are compiled into the demo.
-import { tiles,grid } from './tile-stage.mjs';
+import { reuse } from './share-stage.mjs';
+import { tiles,grid,occupied } from './tile-stage.mjs';
 
 export function screen(read, engine, save, mode) {
   let code=engine+'\n'+read('CloudLabMetal/TraceEnvelope.swift')+'\n'+
@@ -47,6 +48,15 @@ export function screen(read, engine, save, mode) {
       .replaceAll('MarchStudy.adjusted','GridStudy.adjusted');
     grid(once);
     code+='\n'+read('Demo/Benchmark/GridStudy.swift');
+  }
+  if(mode === '--bounds') {
+    code = code.replaceAll('MarchStudy.stamps','BoundStudy.stamps')
+      .replaceAll('MarchStudy.adjusted','BoundStudy.adjusted');
+    occupied(once);
+    // Complete the replacement before extending the string further.
+    const cells = reuse(read,once);
+    code+='\n'+cells+'\n'+read('Demo/Benchmark/SupportEnvelope.swift')
+      +'\n'+read('Demo/Benchmark/BoundStudy.swift');
   }
   save('Timing.swift',code);
   save('Web.js',read('Demo/Benchmark/Web.js'));
