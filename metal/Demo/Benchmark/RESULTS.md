@@ -912,3 +912,56 @@ changes were −0.27% / +0.66%. First draws (excluded from the warm
 score) took 49.09 / 37.76 ms for Entry, 42.43 / 38.62 ms for Wide and
 43.81 / 40.03 ms for Bits. No live presentation timing is implied.
 Executable SHA-256: `1e13984e2bbe2b0a66ccbea2c7e1931ed839e867e88f39ae0cdd33fae0696af7`.
+
+## Dynamic moving-family screen
+
+A separate Metal-only study compared the previous automatic dispatch
+with an extended empty-interval path. It did **not** change the fixed
+Sun-gate score or benchmark WebKit. All 224 draws used the same
+1,283 × 779 drawable, scene data, camera, seed, timing and quality as
+the [previous eight-family study](#moving-family-guard-at-142e6cb).
+Within each family we measured 12 Home and 12 guide draws, after
+excluding four initial Home draws. Every process ran by itself. Rates
+are frames divided by summed wall time, not averages of per-shot FPS.
+
+1. Keep the family and quality uniforms dynamic. Folding even the
+   diagnostic or blend uniforms changed some image or history hashes.
+   A saturation-only variant did match, but changed overall FPS by
+   −4.0% and +5.2% in opposite orders. It was not selected.
+2. Use a conservative field-occupancy box with the proper span and
+   motion limits of each nonrepeating formation. Keep both mirrored
+   decks on the original path. For exterior Cumulus use the existing
+   specialized fragment without its inside-only tile refinement.
+3. Testing the lower bound inside each iteration changed three final
+   and five history digests. **Rejected.** Instead, Front executes the
+   original step recurrence up to the lower bound in a separate loop.
+   It keeps the original integration loop and sample sequence thereafter.
+
+The Front screening build matched all 64 final and 64 history buffers
+(24,885,528 pixels each), including a blend following an eligible draw.
+It used the new path 22 times. All 224 one-pixel witnesses and input
+contracts agreed in both timing orders. These are screening results,
+not a complete image comparison of the 224 timed poses.
+
+| Warm serial FPS | Base forward | Front forward | Base reverse | Front reverse |
+|---|---:|---:|---:|---:|
+| Cumulus | 68.32 | 100.95 | 67.65 | 98.27 |
+| Cumulonimbus | 40.18 | 69.23 | 36.63 | 67.61 |
+| Cirrus | 28.39 | 39.08 | 24.41 | 37.33 |
+| Lenticular | 34.78 | 47.46 | 29.47 | 44.86 |
+| Mammatus | 34.35 | 51.04 | 29.19 | 48.77 |
+| Stratocumulus (unchanged) | 34.54 | 32.76 | 29.20 | 31.43 |
+| Supercell | 33.56 | 53.52 | 28.43 | 50.86 |
+| Sea (unchanged) | 36.27 | 34.53 | 31.44 | 32.82 |
+| All 192 draws | 36.54 | 47.40 | 31.69 | 45.33 |
+
+The two orders were Base → Front and Front → Base. Aggregate p95
+fell from 38.33 to 32.54 ms and from 44.94 to 33.98 ms. Warm FPS for
+the six eligible Home views rose from 37.97 to 65.74 and 33.28 to
+62.61. Initial renderer setup took 26.58 / 20.69 ms for Base and
+25.04 / 23.93 ms for Front. The control itself drifted across orders,
+including on the untouched decks. Do not treat either order as an
+isolated forecast, a display refresh rate or a fixed-flight speedup.
+
+Plan SHA-256: `41f6b12b5733310febcf91ee4f53b8883bcab391356a2d8dae33594e90b9f57a`.
+Screen executable SHA-256: `3471f9140802876ba8d09339cc1166e6ba83796bd8822e059c5eb4eff48171a4`.
