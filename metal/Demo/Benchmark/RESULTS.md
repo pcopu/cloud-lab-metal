@@ -590,6 +590,32 @@ drain per 36-frame group instead of per frame, Entry reached 95.00 /
 95.16 FPS versus WebKit 55.47 / 54.44. Neither measures window refresh.
 Executable SHA-256: `4092944185d5ca0854d4a633677d9b0b1bdba699bacf055c4d40f1f3734fbb58`.
 
+### Where the remaining time goes
+
+The middle 36 draws account for **83.4% / 83.5% of the remaining time
+above the 2× target**. The numbers below use the same two runs as the
+table above, not another timing sample. Each excess is Metal's mean
+wall time minus half of WebKit's for the same shot and run order.
+
+| Serial, 36 draws per shot | WebKit ms | Entry ms | Entry / WebKit FPS | Excess ms at 2× |
+|---|---:|---:|---:|---:|
+| Approach, indices 16–51 | 21.72 / 21.67 | 10.93 / 10.90 | 1.987× / 1.987× | 0.073 / 0.069 |
+| Interior, indices 52–87 | 18.22 / 18.28 | 13.25 / 13.24 | 1.375× / 1.380× | 4.143 / 4.104 |
+| Departure, indices 88–123 | 15.86 / 15.67 | 8.68 / 8.57 | 1.827× / 1.827× | 0.749 / 0.741 |
+
+The whole sequence needs 9.30 / 9.27 ms per draw for 2× and
+1.86 / 1.85 ms for 10×, versus 10.96 / 10.91 ms observed. Compute the
+ratio from **total times**, never the average of the three ratios.
+The separate batched approach alone crossed 2× (2.025× / 2.080×).
+Neither batched nor serial rendering reached 2× over the full flight.
+
+To reproduce, run `flight-report.mjs CAPTURE_DIR --engine` as described
+in the [timing guide](README.md#current-engine-and-fallback-verification).
+Each order's `ratios[].budgets[]` includes the signed excess for every
+shot and for the full sequence. A negative value means time saved against
+that target; it offsets a positive value elsewhere. The batch numbers are
+per-draw costs from group totals, not individual frame latencies.
+
 ## Selective R8 residency, not promoted
 
 Apple M2, source `42020b8`, same 124-pose plan and two orders. No change

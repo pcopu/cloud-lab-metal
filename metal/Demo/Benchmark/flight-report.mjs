@@ -101,11 +101,30 @@ function timing(batch) {
     return {...base,...cost(units.slice(16)),segments:[16,52,88].map(i=>cost(units.slice(i,i+36)).rate)};
   });
   const ratios=[runs.slice(0,3),runs.slice(3).reverse()].map(([web,auto,alternative])=>({
-    autoVsWeb:auto.rate/web.rate,candidateVsWeb:alternative.rate/web.rate,candidateVsAuto:alternative.rate/auto.rate
+    autoVsWeb:auto.rate/web.rate,candidateVsWeb:alternative.rate/web.rate,candidateVsAuto:alternative.rate/auto.rate,
+    budgets:budgets(web,alternative)
   }));
   const witnesses=Object.fromEntries([['auto','web'],[candidate,'web'],[candidate,'auto']].map(([a,b])=>
     [a+'-'+b,probeDiff(colors.get(a),colors.get(b))]));
   return {unit:batch?'36-frame GPU-witness batches':'one synchronous pixel drain per frame',runs,ratios,witnesses};
+}
+// All three shots have the same 36-draw weight. Report signed excess
+// time, not an average of per-shot FPS or speedups. A shot that is ahead
+// of budget offsets one behind it. A batch gives a per-draw throughput
+// cost, not a single-frame latency or a presented-frame measurement.
+function budgets(web, alternative) {
+  return [2,10].map(multiple=>{
+    const shotCosts = layout.slice(5).map(([start,count],i)=>{
+      const webMs=1000/web.segments[i], candidateMs=1000/alternative.segments[i];
+      const targetMs=webMs/multiple;
+      return {start,count,webMs,candidateMs,targetMs,speedup:webMs/candidateMs,
+        excessMs:candidateMs-targetMs};
+    });
+    const excessMs=sum(shotCosts.map(s=>s.count*s.excessMs))/108;
+    const candidateMs=1000/alternative.rate, targetMs=1000/web.rate/multiple;
+    assert(Math.abs(excessMs-(candidateMs-targetMs))<1e-8,'Inconsistent shot weights');
+    return {multiple,candidateMs,targetMs,excessMs,shotCosts};
+  });
 }
 const images=compare();
 const serial=timing(false);
