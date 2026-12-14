@@ -37,9 +37,19 @@ scaffold = replace(scaffold,'    return Scaffold(clouds[key]!, seed).finish(key)
   '    let rows = try LocalSession.current.machine.lobes(model.kind,seed)',
   '    return Scaffold(model,seed).finish(rows)'
 ].join('\n'));
-const frame = cloud('Frame').replace(/\bSlot\b/g,'Uniform').replace(/slot\.rawValue/g,'slot.location');
-const envelope = cloud('TraceEnvelope').replace(/\bSlot\b/g,'Uniform')
-  .replace('k.rawValue','k.location').replace('Uniform.resolution.rawValue','Uniform.resolution.location');
+// The local parser decodes the slot *name*. Its verified integer position
+// comes from the input catalog, including for every compute-pass subscript.
+function dynamicUniforms(name) {
+  const src = cloud(name)
+    .replace(/\bSlot\b/g,'Uniform')
+    .replace(/\[(slot|key|k|Uniform\.\w+)\.rawValue\]/g,'[$1.location]');
+  if (!src.includes('.location]') || src.includes('.rawValue')) {
+    throw Error('Update the dynamic uniform adapter for '+name);
+  }
+  return src;
+}
+const frame = dynamicUniforms('Frame');
+const envelope = dynamicUniforms('TraceEnvelope');
 const rendering = replace(cloud('Rendering'),'let fresh = buildForm(','let fresh = try buildForm(');
 let main = replace(demo('Main'),'        do { try show() }',[
   '        guard SelectSource.open() else { NSApp.terminate(nil); return }',
